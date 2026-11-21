@@ -651,9 +651,15 @@ gera como base. A linha `$schema` liga a validação e o autocompletar no editor
 no `coderabbit config validate`.
 
 **De onde o arquivo é lido (achado do CodeRabbit no #81)**: com a _Configuration source_ padrão
-(`Auto`), o CodeRabbit lê o `.coderabbit.yaml` da branch de origem do PR, não da `main`
-([docs](https://docs.coderabbit.ai/configuration/branch.md)). Um PR cuja branch não tem o arquivo
-segue sem revisão para destinos fora da `main`. Fica no `Auto`: o arquivo chega às guarda-chuvas
+(`Auto`), o CodeRabbit lê o `.coderabbit.yaml` da branch de origem do PR, não da `main`, quando o
+PR é de uma branch do próprio repositório e de autora confiável (no GitHub: dona, colaboradora ou
+quem tem permissão de escrita) ([docs](https://docs.coderabbit.ai/configuration/branch.md)). Um PR
+cuja branch não tem o arquivo segue sem revisão para destinos fora da `main`. PRs de fork e de
+autores não confiáveis leem do commit base, ou seja, da branch de destino: se ela ainda não tem o
+arquivo, a revisão é pulada mesmo que o fork o tenha adicionado; se ela já tem, o PR é revisado
+com a configuração dela, e o arquivo do fork, ausente ou alterado, é ignorado. É segurança: um
+estranho não escolhe como o repositório é revisado. Como o repositório é público, isso vale para contribuições
+externas que apontem para uma guarda-chuva antes de ela ser sincronizada. Fica no `Auto`: o arquivo chega às guarda-chuvas
 pelas sincronizações com a `main`, que já acontecem por dependências e CI, e as branches do painel
 nascem delas. A opção _Default branch_ (ler sempre da `main`) foi rejeitada pelo mesmo motivo da
 interface web: seria uma regra fora do repositório. Até a sincronização, um PR afetado pode pedir
