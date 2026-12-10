@@ -1,0 +1,35 @@
+# Formato do react-vite-template (docs: decisão de 2026-12-10). Mensal e agrupado para virar um
+# PR por ecossistema, não um por pacote. Majors ficam fora do grupo porque cada um pede leitura
+# do changelog.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    labels: [chore]
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # A 17.6 passou a pôr no commit qualquer arquivo rastreado que mude durante o hook, não só
+      # os da config (DECISIONS, 2026-12-04). Tirar daqui quando uma versão nova corrigir.
+      # O ignore vale também para os PRs de segurança: uma falha corrigida só na 17.6+ chega pelo
+      # alerta do Dependabot e pelo pnpm audit do CI, sem PR automático.
+      - dependency-name: lint-staged
+        versions: ['>=17.6.0']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels: [ci]
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: [minor, patch]
