@@ -6,6 +6,37 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-10 — Dependabot version updates mensal, ativo quando a `feat/dashboard` chegar à `main`
+
+**Contexto**: o repositório tinha só os alertas e as correções de segurança do Dependabot, como
+dizia o padrão antigo. Em 2026-12-10 o padrão mudou: todo repositório tem version updates, porque
+os projetos usam muitas bibliotecas e elas não param de mudar.
+
+O Dependabot só lê o `dependabot.yml` da branch padrão, a `main`. Ela está mais de 200 commits
+atrás da `feat/dashboard` e ainda tem o CI com os nomes antigos dos jobs. O ruleset exige os
+nomes novos, então um PR para a `main` nunca teria todos os checks verdes.
+
+**Decisão**: o `dependabot.yml` do `react-vite-template` entra na `feat/dashboard` e começa a
+valer quando ela for para a `main`. Até lá, ficam os alertas e as correções de segurança.
+
+- mensal, com minor e patch agrupados num PR por ecossistema (`npm` e `github-actions`), e cada
+  major num PR próprio, porque major pede leitura do changelog;
+- `lint-staged` abaixo da 17.6: a 17.6 põe no commit qualquer arquivo rastreado que mude durante
+  o hook. O `ignore` vale também para os PRs de segurança: uma falha corrigida só na 17.6 ou
+  depois não ganha PR automático. O alerta do Dependabot aparece em qualquer gravidade; o
+  `pnpm audit --audit-level high` do CI barra o merge só quando ela é alta ou crítica;
+- o `pr-title.yml` não roda nos PRs do Dependabot: o título do PR agrupado passa sozinho dos 72
+  caracteres, e o texto vem do Dependabot. Job pulado conta como verde no check obrigatório.
+
+**Alternativas rejeitadas**:
+
+- Desligar o ruleset da `main` por alguns minutos para entrar só o `dependabot.yml`, com
+  `target-branch: feat/dashboard`: funcionaria hoje, mas usa a saída de emergência para algo que
+  não é emergência.
+- Semanal: quatro vezes mais PRs para o mesmo resultado.
+
+---
+
 ## 2026-12-10 — Alertas críticos e altos: `cross-spawn`, `react-router` e `ws`
 
 **Contexto**: o CI da `main` e da `feat/dashboard` estava vermelho no `pnpm audit --audit-level
