@@ -6,6 +6,37 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-10 — Alertas críticos e altos: `cross-spawn`, `react-router` e `ws`
+
+**Contexto**: o CI da `main` e da `feat/dashboard` estava vermelho no `pnpm audit --audit-level
+high`, sem nenhuma mudança de dependência: os avisos foram publicados depois do último CI verde.
+
+| Pacote         | Versão | Aviso                                    | Gravidade | Chega por               |
+| -------------- | ------ | ---------------------------------------- | --------- | ----------------------- |
+| `cross-spawn`  | 7.0.6  | GHSA-ghv9-86vm-4v8m, -m6qr, -w3gc        | crítica   | ferramentas de dev      |
+| `react-router` | 7.18.4 | GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj | alta      | `react-router-dom`      |
+| `ws`           | 8.22.0 | GHSA-37g9-w4hg-h9qr                      | alta      | `jsdom` (só nos testes) |
+
+O Dependabot não abriu PR de correção para nenhum: o `cross-spawn` e o `ws` são dependências
+indiretas, e o `react-router` chega pelo `react-router-dom`.
+
+**Decisão**:
+
+- `react-router-dom` `^7.18.7` no `package.json`, que traz o `react-router` 7.18.7. É a única
+  dependência de produção da lista, e a mudança fica dentro da 7.18.
+- `cross-spawn` 7.1.2 e `ws` 8.23.0 re-resolvidos dentro das faixas que os pacotes já pediam:
+  as entradas antigas saíram do `pnpm-lock.yaml` e o `pnpm install` escolheu a versão nova. Sem
+  `overrides`.
+
+O `pnpm audit` cai de 11 avisos (1 crítico, 5 altos) para 5 (4 moderados, 1 baixo).
+
+**Alternativas rejeitadas**:
+
+- `pnpm.overrides`: força a versão para todo pacote que usa a dependência, inclusive onde a
+  faixa pedida não alcança; aqui as faixas já aceitavam as versões corrigidas.
+
+---
+
 ## 2026-11-27 — Cliente de testes do TanStack Query sem espera entre tentativas
 
 **Contexto**: o `slowTestThreshold` (2026-11-26) apontou `useIbgeCities > tries once more...` com
