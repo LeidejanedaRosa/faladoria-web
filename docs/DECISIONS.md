@@ -6,6 +6,34 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-11 — CI do template na `main` antes do painel
+
+**Contexto**: o ruleset "Proteger branches de integração" vale para a `main` e a `feat/dashboard`
+e exige os checks com os nomes do template (`Lint, tipos, testes e build`, `Dependências e
+segredos`, `E2E (chromium, firefox, webkit)`, `Lighthouse (…)`, `Título do PR (…)`). O CI com esses
+nomes só existia na `feat/dashboard`, e o painel só vai para a `main` quando todos os fluxos
+estiverem prontos. Resultado: todo PR para a `main` ficava `BLOCKED` (#104, #105). Ver
+`TROUBLESHOOTING.md`, "PR para a `main` fica `BLOCKED` com todos os checks verdes".
+
+**Decisão**: trazer para a `main`, agora, só a infraestrutura de CI da `feat/dashboard`:
+`ci.yml`, `pr-title.yml`, `commitlint.config.js` (no lugar do `.cjs`), `lighthouserc.cjs` e o
+template de PR. Os arquivos ficam idênticos nas duas branches, o que também evita conflito quando o
+painel for para a `main`. O PR é empilhado sobre o #105: o job `Dependências e segredos` roda o
+`pnpm audit` completo, que só passa com as correções de dependência dele.
+
+**Fica de fora**: o `dependabot.yml` (ele abre PRs contra a `main`, e o Dependabot continua
+desligado até o painel chegar lá) e os hooks do Husky (locais, não afetam o merge).
+
+**Alternativas rejeitadas**:
+
+- **Desativar o ruleset para mergear** — destrava um PR; o próximo trava igual.
+- **Ruleset separado para a `main` com os nomes antigos** — duas versões do CI convivendo, contra
+  a regra de o template ser a referência única.
+- **Esperar o painel ir para a `main`** — a `main` ficaria semanas sem receber correção, inclusive
+  de segurança.
+
+---
+
 ## 2026-11-19 — CodeRabbit: `.coderabbit.yaml` revisa PRs para qualquer branch
 
 **Contexto**: o CodeRabbit pulou o #79 ("Review skipped: auto reviews are disabled on base/target
