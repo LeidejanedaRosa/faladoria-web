@@ -55,8 +55,27 @@ gh pr checks <número>
 
 Aqui, o CI do template foi trazido para a `main` (ver `DECISIONS.md`, "CI do template na `main`
 antes do painel"). Num `pull_request`, o GitHub roda os workflows da branch do PR, então o próprio
-PR que traz o CI novo já produz os nomes exigidos. Regra: renomear um job exige rodar o
-`setup-github.mjs` de novo **e** levar o workflow novo a todas as branches que o ruleset protege.
+PR que traz o CI novo já produz os nomes exigidos. Regra: renomear um job exige atualizar o
+ruleset **e** levar o workflow novo a todas as branches que o ruleset protege.
+
+O ruleset se atualiza com o `scripts/setup-github.mjs` do repositório `react-vite-template` (não
+existe cópia aqui), rodado de um clone dele. O script regrava o ruleset inteiro, então todo
+`--branch` e todo `--check` exigidos hoje precisam ir no comando, não só o que mudou:
+
+```bash
+# no clone do react-vite-template; --dry-run mostra o que mudaria sem alterar nada
+node scripts/setup-github.mjs LeidejanedaRosa/faladoria-web --dry-run \
+  --branch feat/dashboard \
+  --check "Lint, tipos, testes e build" \
+  --check "Dependências e segredos" \
+  --check "E2E (chromium, firefox, webkit)" \
+  --check "Lighthouse (perf, a11y, boas práticas, SEO)" \
+  --check "Título do PR (Conventional Commits)" \
+  --check "Vercel"
+```
+
+Conferida a saída, rodar de novo sem o `--dry-run`. Sem o script à mão, o caminho manual é
+Settings → Rules → "Proteger branches de integração" → "Require status checks to pass".
 
 ---
 
