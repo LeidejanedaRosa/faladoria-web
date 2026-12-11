@@ -16,12 +16,16 @@ const ACTIVE_MANAGER = buildUser({
 })
 
 /** Counts and accounts answered by path; `fail` answers 500 instead. */
-const mockApi = ({ counts = TEAM_COUNTS as object, fail = false } = {}) =>
+const mockApi = ({
+  counts = TEAM_COUNTS as object,
+  fail = false,
+  users = [ANA, CARLA, BRUNO, ACTIVE_MANAGER],
+} = {}) =>
   stubApi().mockImplementation(async input => {
     if (fail) return apiErrorResponse(500)
     return new URL(String(input)).pathname === '/api/complaints/counts'
       ? jsonResponse(counts)
-      : jsonResponse([ANA, CARLA, BRUNO, ACTIVE_MANAGER])
+      : jsonResponse(users)
   })
 
 const renderFolders = (
@@ -87,7 +91,17 @@ describe('PanelFolders', () => {
       await screen.findByRole('link', { name: 'Equipe 2 contas ativas' })
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'Gestores 1 gestores ativos' })
+      screen.getByRole('link', { name: 'Gestores 1 conta ativa' })
+    ).toBeInTheDocument()
+  })
+
+  it('counts no active account in the plural, as Portuguese does', async () => {
+    // Bruno has not signed in yet: the managers' folder has no active account.
+    mockApi({ users: [ANA, CARLA, BRUNO] })
+    renderFolders()
+
+    expect(
+      await screen.findByRole('link', { name: 'Gestores 0 contas ativas' })
     ).toBeInTheDocument()
   })
 

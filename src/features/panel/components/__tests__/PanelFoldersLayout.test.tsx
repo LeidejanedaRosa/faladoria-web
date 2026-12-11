@@ -52,7 +52,7 @@ describe('PanelFoldersLayout', () => {
     expect(
       screen.getByRole('heading', { name: 'página de Ana Souza' })
     ).toBeInTheDocument()
-    await screen.findByRole('link', { name: /contas ativas/ })
+    await screen.findByRole('link', { name: /^Equipe \d+ contas? ativas?$/ })
   })
 
   // The API answers 403 to anyone but the admin on /api/users: no folder, no request.
