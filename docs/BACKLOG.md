@@ -29,11 +29,6 @@ Nenhuma no momento.
 
   Ver DECISIONS (2026-11-21, filtros).
 
-- **Taxas de amostragem do Sentry não aceitam 0** (bug pequeno, branch `fix/`). Em
-  `src/shared/lib/sentry.ts`, `Number(env) || 1.0` troca `"0"` por `1.0`, porque zero é falsy: pôr
-  `VITE_SENTRY_TRACES_SAMPLE_RATE=0` para poupar a cota liga 100% de tracing, o contrário do
-  pedido. Trocar por `??` sobre um número validado (entre 0 e 1), nas três taxas. Achado na
-  auditoria do fichário (DECISIONS, 2026-12-11).
 - **`src/features/landing/index.ts` sem uso** (pequeno). Ninguém importa o barrel da landing: o
   `App.tsx` usa `@features/landing/pages`. Decidir entre apagar o arquivo ou passar o `App.tsx` por
   ele.

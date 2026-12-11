@@ -6,6 +6,32 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-11 — Taxas de amostragem do Sentry: 0 vale, valor fora de 0 a 1 usa o padrão com aviso
+
+**Contexto**: a auditoria do fichário achou, em `src/shared/lib/sentry.ts`, as três taxas lidas
+com `Number(env) || padrão`. Zero é _falsy_, então `VITE_SENTRY_TRACES_SAMPLE_RATE=0`, que quer
+dizer "não amostrar nada" para poupar a cota (compartilhada pela conta inteira), virava `1.0`, ou
+seja, 100% de tracing, o contrário do pedido. E um valor como `5` ou `abc` passava direto ou era
+trocado em silêncio.
+
+**Decisão**: uma função `sampleRate` lê cada taxa.
+
+- vazia ou ausente → o padrão, sem aviso: não configurar é normal;
+- de 0 a 1 → o próprio valor, inclusive 0;
+- qualquer outra coisa (`abc`, `5`, `-0.1`) → o padrão, com um `console.warn` que nomeia a
+  variável e o valor recebido.
+
+**Alternativas rejeitadas**:
+
+- Quebrar o app com o valor inválido: a taxa é lida no navegador, em runtime. O monitoramento
+  não pode derrubar o que ele monitora.
+- Limitar a 1 (tratar `5` como 100%): é um palpite; quem escreveu `5` pode ter querido 5%
+  (`0.05`).
+- Validar no build (`vite.config.ts`): pegaria o erro mais cedo, mas exigiria uma segunda leitura
+  das mesmas variáveis fora do código que as usa. Para três números, o aviso basta.
+
+---
+
 ## 2026-12-11 — Auditoria de marco do fichário: porta da `panel`, títulos do drawer e legendas
 
 **Contexto**: o fichário (pastas Equipe e Gestores, drawers, filtros e histórico de ações) fechou
