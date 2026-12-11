@@ -4,6 +4,36 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## E2E da meta description do Guia falha de vez em quando no Mobile Safari
+
+**Data**: 2026-12-11
+
+**Sintoma**: `should set the meta description` do Guia (página e categoria) falhava às vezes,
+quase sempre no Mobile Safari, recebendo a descrição da home ("Faladoria é um canal de mediação…")
+no lugar da do Guia. Rodando de novo, passava.
+
+**Causa raiz**: corrida no teste, não defeito da aplicação. O `index.html` já vem com a descrição
+da home, e o `useDocumentMeta` só troca pela da página num `useEffect`, que roda depois de o React
+desenhar a tela. O teste esperava o `h1` aparecer e lia o atributo **uma vez** com
+`getAttribute('content')`. Entre o `h1` aparecer e o efeito rodar há um intervalo pequeno; num
+aparelho lento (o Mobile Safari emulado é o mais lento da suíte), a leitura caía dentro dele.
+
+```
+HTML estático ── h1 desenhado ── useEffect troca a meta
+ (desc. home)        │                  │
+                     └── leitura única ─┘  ← às vezes lia aqui
+```
+
+**Solução**: trocar a leitura única por `expect(locator).toHaveAttribute('content', /…/)`, que
+tenta de novo até o tempo limite. As expressões (`/Guia completo.*SUS/`, `/direitos.*SUS/`) não
+casam com a descrição da home, então o teste continua acusando se a página deixar de trocar a meta.
+O teste do artigo já usava essa forma e nunca falhou. Prova inversa: com um atraso temporário de
+3 s no `useDocumentMeta`, a forma antiga falhou 4 de 4 vezes (chromium e webkit) e a nova passou
+4 de 4. Regra: estado que muda depois da renderização se confere com asserção que espera, nunca
+com leitura única.
+
+---
+
 ## PR para a `main` fica `BLOCKED` com todos os checks verdes
 
 **Data**: 2026-12-11
