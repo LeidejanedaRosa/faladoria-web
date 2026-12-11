@@ -4,6 +4,30 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## Teste unitário aceitava "(você)" colado no nome: o jsdom põe espaço onde o navegador não põe
+
+**Data**: 2026-12-11
+
+**Sintoma**: na auditoria do fichário, a árvore de acessibilidade do Chromium mostrava
+"Carla Dias(você)", sem espaço. Mas o teste unitário `drawerOf('Carla Dias (você)')`, que procura
+o drawer por esse nome, passava. E outro teste afirmava `'Carla Dias(você)'` como texto esperado,
+com o defeito gravado como regra.
+
+**Causa raiz**: o espaço vinha só de uma margem (`ml-2`), e no DOM não havia caractere entre o
+nome e o `<span>`. O Chrome calcula o nome acessível juntando o texto inline como ele está. A
+biblioteca que o Testing Library usa no jsdom (`dom-accessibility-api`) não tem layout e separa os
+elementos com espaço por conta própria. O mesmo DOM dava nomes diferentes nos dois ambientes.
+
+**Solução**: um espaço de verdade (`{' '}`) antes do `<span>`. No unitário, a prova é o
+`textContent`, que não passa por esse cálculo. No e2e, `toHaveAccessibleName('Carla Dias (você)')`
+no navegador real; sem o espaço, ele falha com `Received: "Carla Dias(você)"`. Ver DECISIONS
+(2026-12-11, auditoria).
+
+**Regra prática**: nome acessível com mais de um elemento se prova no navegador, e não no jsdom.
+Margem e gap são só visuais: separação de palavras precisa ser texto.
+
+---
+
 ## e2e de CLS da Transparência falhando 1 vez em 40, só no firefox
 
 **Data**: 2026-11-26
