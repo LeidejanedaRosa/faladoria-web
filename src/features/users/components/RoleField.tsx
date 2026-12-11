@@ -1,5 +1,4 @@
-import type { UserRole } from '@features/auth'
-import { ROLE_LABELS } from '@features/panel/data/panelContent'
+import { ROLE_LABELS, type UserRole } from '@features/auth'
 import { FieldMessages } from '@shared/components/ui'
 import { cn } from '@shared/utils/cn'
 import type { UseFormRegisterReturn } from 'react-hook-form'

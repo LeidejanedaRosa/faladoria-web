@@ -1,4 +1,4 @@
-import { ROLE_LABELS } from '@features/panel/data/panelContent'
+import { ROLE_LABELS } from '@features/auth'
 import { cn } from '@shared/utils/cn'
 import { Link, useLocation } from 'react-router-dom'
 

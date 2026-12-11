@@ -1,12 +1,12 @@
 import type { Ref } from 'react'
 
 import logoFaladoria from '@assets/logo_faladoria.svg'
-import type { SessionUser } from '@features/auth'
+import { ROLE_LABELS, type SessionUser } from '@features/auth'
 import { MenuIcon } from '@shared/components/ui'
 import { PANEL_ROUTES } from '@shared/data/routes'
 import { Link } from 'react-router-dom'
 
-import { PANEL_CONTENT, ROLE_LABELS } from '../data/panelContent'
+import { PANEL_CONTENT } from '../data/panelContent'
 import { initialsOf } from '../utils/initialsOf'
 
 export const MOBILE_MENU_ID = 'panel-mobile-menu'

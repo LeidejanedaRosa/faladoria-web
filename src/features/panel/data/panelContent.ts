@@ -1,11 +1,3 @@
-import type { UserRole } from '@features/auth'
-
-export const ROLE_LABELS: Record<UserRole, string> = {
-  admin: 'Administração',
-  assistant: 'Assistente',
-  manager: 'Gestão de saúde',
-}
-
 export const PANEL_CONTENT = {
   header: {
     homeLink: 'Faladoria, início do painel',

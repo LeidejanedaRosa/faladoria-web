@@ -1,10 +1,10 @@
 import type { Ref } from 'react'
 
-import type { SessionUser } from '@features/auth'
+import { ROLE_LABELS, type SessionUser } from '@features/auth'
 import { CloseIcon } from '@shared/components/ui'
 import { cn } from '@shared/utils/cn'
 
-import { PANEL_CONTENT, ROLE_LABELS } from '../data/panelContent'
+import { PANEL_CONTENT } from '../data/panelContent'
 import { MOBILE_MENU_ID } from './PanelHeader'
 import { PanelSidebar } from './PanelSidebar'
 
