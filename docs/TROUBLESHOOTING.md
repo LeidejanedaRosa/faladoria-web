@@ -4,6 +4,32 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## PR para a `main` fica `BLOCKED` com todos os checks verdes
+
+**Data**: 2026-12-11
+
+**Sintoma**: o #105 tinha `quality`, `e2e`, CodeQL, CodeRabbit e Vercel verdes, nenhum erro, e o
+botão de merge continuava bloqueado (`mergeStateStatus: BLOCKED`, `mergeable: MERGEABLE`).
+
+**Causa raiz**: o ruleset exige checks **pelo nome** (o `name:` do job). Ele foi atualizado com os
+nomes do template quando o CI da `feat/dashboard` foi alinhado, mas a `main` ainda rodava o
+`ci.yml` antigo, com os jobs `quality` e `e2e`. Um check exigido que nunca roda não aparece como
+falha: o GitHub só espera por ele, para sempre.
+
+**Solução**: comparar o que o ruleset exige com os jobs que rodaram:
+
+```bash
+gh api repos/<dono>/<repo>/rulesets/<id> --jq '.rules[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context'
+gh pr checks <número>
+```
+
+Aqui, o CI do template foi trazido para a `main` (ver `DECISIONS.md`, "CI do template na `main`
+antes do painel"). Num `pull_request`, o GitHub roda os workflows da branch do PR, então o próprio
+PR que traz o CI novo já produz os nomes exigidos. Regra: renomear um job exige rodar o
+`setup-github.mjs` de novo **e** levar o workflow novo a todas as branches que o ruleset protege.
+
+---
+
 ## `pnpm lint` falha num `.d.ts` gerado, só num clone novo
 
 **Data**: 2026-10-27
