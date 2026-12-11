@@ -1,4 +1,4 @@
-import { RequireRole } from '@features/panel/components/RequireRole'
+import { RequireRole } from '@features/panel'
 
 import { ServiceAreasPage } from './ServiceAreasPage'
 
