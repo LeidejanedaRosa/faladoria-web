@@ -1,3 +1,6 @@
+const activeAccounts = (count: number) =>
+  count === 1 ? 'conta ativa' : 'contas ativas'
+
 export const PANEL_CONTENT = {
   header: {
     homeLink: 'Faladoria, início do painel',
@@ -16,9 +19,9 @@ export const PANEL_CONTENT = {
   },
   folders: {
     label: 'Pastas do painel',
-    complaints: { title: 'Reclamações', caption: 'em aberto' },
-    team: { title: 'Equipe', caption: 'contas ativas' },
-    managers: { title: 'Gestores', caption: 'gestores ativos' },
+    complaints: { title: 'Reclamações', caption: () => 'em aberto' },
+    team: { title: 'Equipe', caption: activeAccounts },
+    managers: { title: 'Gestores', caption: activeAccounts },
   },
   forbidden: {
     title: 'Acesso restrito',
