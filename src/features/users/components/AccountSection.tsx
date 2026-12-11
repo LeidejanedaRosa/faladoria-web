@@ -5,7 +5,8 @@ interface AccountSectionProps {
   children: ReactNode
 }
 
-/** One block of the account page (data, password, access), named by its heading. */
+/** One block of the account drawer (password, access, history), named by its heading: an h3,
+ * under the drawer's title (the person's name, an h2). */
 export const AccountSection = ({ heading, children }: AccountSectionProps) => {
   const headingId = useId()
   return (
@@ -13,9 +14,9 @@ export const AccountSection = ({ heading, children }: AccountSectionProps) => {
       aria-labelledby={headingId}
       className='flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5'
     >
-      <h2 id={headingId} className='text-lg font-semibold text-slate-900'>
+      <h3 id={headingId} className='text-lg font-semibold text-slate-900'>
         {heading}
-      </h2>
+      </h3>
       {children}
     </section>
   )
