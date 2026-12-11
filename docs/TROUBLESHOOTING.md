@@ -4,6 +4,26 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## `VITE_SENTRY_TRACES_SAMPLE_RATE=0` ligava 100% de tracing
+
+**Data**: 2026-12-11
+
+**Sintoma**: com a taxa configurada em `0`, para poupar a cota do Sentry, o app enviava todos os
+traces. Nenhum erro aparecia; só a cota sendo gasta.
+
+**Causa raiz**: a leitura era `Number(env) || 1.0`. O `||` troca qualquer valor _falsy_ pelo da
+direita, e `0` é falsy. O operador servia para "valor ausente", mas `Number('')` também é `0`, então
+ausente e zero viravam a mesma coisa, e os dois caíam no padrão.
+
+**Solução**: tratar "ausente" (`undefined` ou texto vazio) antes de converter, e validar o número
+(finito, entre 0 e 1). Ver DECISIONS (2026-12-11, taxas do Sentry).
+
+**Regra prática**: `x || padrão` só serve quando 0, `''` e `false` também devem cair no padrão.
+Para "só quando faltar", use `x ?? padrão`, e trate texto vazio à parte: variável de ambiente
+vazia chega como `''`, não como `undefined`.
+
+---
+
 ## Teste unitário aceitava "(você)" colado no nome: o jsdom põe espaço onde o navegador não põe
 
 **Data**: 2026-12-11

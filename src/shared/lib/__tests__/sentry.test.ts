@@ -54,6 +54,68 @@ describe('initSentry', () => {
     )
   })
 
+  describe('sample rates', () => {
+    const DSN = 'https://key@example.ingest.sentry.io/1'
+    const RATES = {
+      tracesSampleRate: 'VITE_SENTRY_TRACES_SAMPLE_RATE',
+      replaysSessionSampleRate: 'VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE',
+      replaysOnErrorSampleRate: 'VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE',
+    } as const
+
+    const initWith = (rates: Partial<Record<keyof typeof RATES, string>>) => {
+      vi.stubEnv('VITE_SENTRY_DSN', DSN)
+      for (const option of Object.keys(RATES) as (keyof typeof RATES)[])
+        vi.stubEnv(RATES[option], rates[option] ?? '')
+      initSentry()
+      return vi.mocked(Sentry.init).mock.calls[0][0]
+    }
+
+    it('turns sampling off with 0, which is a rate and not a missing value', () => {
+      expect(
+        initWith({
+          tracesSampleRate: '0',
+          replaysSessionSampleRate: '0',
+          replaysOnErrorSampleRate: '0',
+        })
+      ).toEqual(
+        expect.objectContaining({
+          tracesSampleRate: 0,
+          replaysSessionSampleRate: 0,
+          replaysOnErrorSampleRate: 0,
+        })
+      )
+    })
+
+    it('uses the configured rate', () => {
+      expect(initWith({ tracesSampleRate: '0.25' })).toEqual(
+        expect.objectContaining({ tracesSampleRate: 0.25 })
+      )
+    })
+
+    it('uses the defaults, without a warning, when nothing is configured', () => {
+      expect(initWith({})).toEqual(
+        expect.objectContaining({
+          tracesSampleRate: 1,
+          replaysSessionSampleRate: 0.1,
+          replaysOnErrorSampleRate: 1,
+        })
+      )
+      expect(console.warn).not.toHaveBeenCalled()
+    })
+
+    it.each(['abc', '5', '-0.1'])(
+      'keeps the default and warns when the rate is %s, outside 0 to 1',
+      value => {
+        expect(initWith({ replaysSessionSampleRate: value })).toEqual(
+          expect.objectContaining({ replaysSessionSampleRate: 0.1 })
+        )
+        expect(console.warn).toHaveBeenCalledWith(
+          expect.stringContaining('VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE')
+        )
+      }
+    )
+  })
+
   describe('beforeSend filter', () => {
     function getBeforeSend(): (
       event: Sentry.ErrorEvent,
