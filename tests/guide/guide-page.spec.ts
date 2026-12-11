@@ -77,12 +77,10 @@ test.describe('GuidePage', () => {
     })
 
     test('should set the meta description', async ({ page }) => {
-      const description = await page
-        .locator('meta[name="description"]')
-        .getAttribute('content')
-
-      expect(description).toContain('Guia completo')
-      expect(description).toContain('SUS')
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+        'content',
+        /Guia completo.*SUS/
+      )
     })
 
     test('should render breadcrumb structured data', async ({ page }) => {
