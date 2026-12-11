@@ -4,6 +4,81 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## E2E da meta description do Guia falha de vez em quando no Mobile Safari
+
+**Data**: 2026-12-11
+
+**Sintoma**: `should set the meta description` do Guia (página e categoria) falhava às vezes,
+quase sempre no Mobile Safari, recebendo a descrição da home ("Faladoria é um canal de mediação…")
+no lugar da do Guia. Rodando de novo, passava.
+
+**Causa raiz**: corrida no teste, não defeito da aplicação. O `index.html` já vem com a descrição
+da home, e o `useDocumentMeta` só troca pela da página num `useEffect`, que roda depois de o React
+desenhar a tela. O teste esperava o `h1` aparecer e lia o atributo **uma vez** com
+`getAttribute('content')`. Entre o `h1` aparecer e o efeito rodar há um intervalo pequeno; num
+aparelho lento (o Mobile Safari emulado é o mais lento da suíte), a leitura caía dentro dele.
+
+```
+HTML estático ── h1 desenhado ── useEffect troca a meta
+ (desc. home)        │                  │
+                     └── leitura única ─┘  ← às vezes lia aqui
+```
+
+**Solução**: trocar a leitura única por `expect(locator).toHaveAttribute('content', /…/)`, que
+tenta de novo até o tempo limite. As expressões (`/Guia completo.*SUS/`, `/direitos.*SUS/`) não
+casam com a descrição da home, então o teste continua acusando se a página deixar de trocar a meta.
+O teste do artigo já usava essa forma e nunca falhou. Prova inversa: com um atraso temporário de
+3 s no `useDocumentMeta`, a forma antiga falhou 4 de 4 vezes (chromium e webkit) e a nova passou
+4 de 4. Regra: estado que muda depois da renderização se confere com asserção que espera, nunca
+com leitura única.
+
+---
+
+## PR para a `main` fica `BLOCKED` com todos os checks verdes
+
+**Data**: 2026-12-11
+
+**Sintoma**: o #105 tinha `quality`, `e2e`, CodeQL, CodeRabbit e Vercel verdes, nenhum erro, e o
+botão de merge continuava bloqueado (`mergeStateStatus: BLOCKED`, `mergeable: MERGEABLE`).
+
+**Causa raiz**: o ruleset exige checks **pelo nome** (o `name:` do job). Ele foi atualizado com os
+nomes do template quando o CI da `feat/dashboard` foi alinhado, mas a `main` ainda rodava o
+`ci.yml` antigo, com os jobs `quality` e `e2e`. Um check exigido que nunca roda não aparece como
+falha: o GitHub só espera por ele, para sempre.
+
+**Solução**: comparar o que o ruleset exige com os jobs que rodaram:
+
+```bash
+gh api repos/<dono>/<repo>/rulesets/<id> --jq '.rules[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context'
+gh pr checks <número>
+```
+
+Aqui, o CI do template foi trazido para a `main` (ver `DECISIONS.md`, "CI do template na `main`
+antes do painel"). Num `pull_request`, o GitHub roda os workflows da branch do PR, então o próprio
+PR que traz o CI novo já produz os nomes exigidos. Regra: renomear um job exige atualizar o
+ruleset **e** levar o workflow novo a todas as branches que o ruleset protege.
+
+O ruleset se atualiza com o `scripts/setup-github.mjs` do repositório `react-vite-template` (não
+existe cópia aqui), rodado de um clone dele. O script regrava o ruleset inteiro, então todo
+`--branch` e todo `--check` exigidos hoje precisam ir no comando, não só o que mudou:
+
+```bash
+# no clone do react-vite-template; --dry-run mostra o que mudaria sem alterar nada
+node scripts/setup-github.mjs LeidejanedaRosa/faladoria-web --dry-run \
+  --branch feat/dashboard \
+  --check "Lint, tipos, testes e build" \
+  --check "Dependências e segredos" \
+  --check "E2E (chromium, firefox, webkit)" \
+  --check "Lighthouse (perf, a11y, boas práticas, SEO)" \
+  --check "Título do PR (Conventional Commits)" \
+  --check "Vercel"
+```
+
+Conferida a saída, rodar de novo sem o `--dry-run`. Sem o script à mão, o caminho manual é
+Settings → Rules → "Proteger branches de integração" → "Require status checks to pass".
+
+---
+
 ## `VITE_SENTRY_TRACES_SAMPLE_RATE=0` ligava 100% de tracing
 
 **Data**: 2026-12-11
