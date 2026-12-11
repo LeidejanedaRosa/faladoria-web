@@ -129,12 +129,18 @@ describe('AccountDrawerPage', () => {
 
     await userEvent.click(tabs[1])
 
+    // Parts of the account: one level under its name, the drawer's h2.
     const access = within(drawer).getByRole('tabpanel', { name: 'Acesso' })
     expect(
       within(access)
-        .getAllByRole('heading', { level: 2 })
+        .getAllByRole('heading', { level: 3 })
         .map(h => h.textContent)
     ).toEqual(['Senha', 'Acesso ao painel', 'Histórico de ações'])
+    expect(
+      within(drawer)
+        .getAllByRole('heading', { level: 2 })
+        .map(h => h.textContent)
+    ).toEqual(['Ana Souza'])
     expect(
       within(access).getByRole('button', { name: 'Desativar conta' })
     ).toBeInTheDocument()
@@ -200,8 +206,9 @@ describe('AccountDrawerPage', () => {
     openAccount(CARLA.id)
 
     const drawer = await screen.findByRole('dialog', { name: /Carla Dias/ })
-    expect(within(drawer).getByRole('heading', { level: 2 })).toHaveTextContent(
-      'Carla Dias(você)'
+    // A real space: a margin alone would make the name read "Carla Dias(você)".
+    expect(within(drawer).getByRole('heading', { level: 2 }).textContent).toBe(
+      'Carla Dias (você)'
     )
     expect(within(drawer).queryByRole('radio')).not.toBeInTheDocument()
   })

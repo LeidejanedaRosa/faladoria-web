@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 
-import { usePanelUser } from '@features/panel/hooks/usePanelUser'
+import { usePanelUser } from '@features/panel'
 import { StatusMessage } from '@shared/components/ui'
 import { useDocumentMeta } from '@shared/hooks/useDocumentMeta'
 import { Link, useLocation, useOutlet } from 'react-router-dom'

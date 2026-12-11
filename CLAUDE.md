@@ -47,9 +47,9 @@ src/
 │   │   ├── components/
 │   │   ├── data/
 │   │   └── pages/
-│   ├── auth/              # Panel login and password change (/dashboard/entrar, /trocar-senha); index.ts exports AUTH_ROUTES
+│   ├── auth/              # Panel login and password change (/dashboard/entrar, /trocar-senha); index.ts exports AUTH_ROUTES, ROLE_LABELS
 │   │   ├── components/    # AuthLayout (sliding card), Login/ChangePassword cards, forms, RequirePanelSession (guard)
-│   │   ├── data/          # authContent (copy, routes), passwordRules
+│   │   ├── data/          # authContent (copy, routes), passwordRules, roleLabels
 │   │   ├── hooks/         # useSession, useSignIn, useChangePassword(Form), useSignOut
 │   │   ├── pages/         # AuthPage (one page, two modes)
 │   │   ├── schemas/       # Zod schemas for the forms
@@ -57,11 +57,12 @@ src/
 │   │   └── utils/         # authErrorMessage (API code → Portuguese text), returnPath
 │   ├── panel/             # Panel shell (layout, menu) and home page (/dashboard)
 │   │   ├── components/    # PanelLayout, PanelHeader (person badge), PanelSidebar (logo, nav, sign out; sidebar and phone menu), PanelNav (main + settings groups), PanelMobileMenu, PanelFoldersLayout (parent route: admin's folders + page), PanelFolders, ComplaintCounts, RequireRole
-│   │   ├── data/          # panelContent (copy, role labels)
+│   │   ├── data/          # panelContent (copy)
 │   │   ├── hooks/         # usePanelUser (outlet context), useComplaintCounts
 │   │   ├── pages/         # PanelRoot (guard + layout), PanelHomePage
 │   │   ├── services/      # Calls to /api/complaints/counts
-│   │   └── utils/         # initialsOf
+│   │   ├── utils/         # initialsOf
+│   │   └── index.ts       # Public API for other features (RequireRole, usePanelUser, PanelOutletContext)
 │   ├── service-areas/     # Served cities (/dashboard/cidades, admin only)
 │   │   ├── components/    # CityFields (state + IBGE city), add/edit forms, list, row, remove dialog
 │   │   ├── data/          # serviceAreasContent, brazilianStates

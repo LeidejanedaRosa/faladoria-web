@@ -23,9 +23,12 @@ const Title = ({ user, isSelf }: { user: User; isSelf: boolean }) => (
   <>
     {user.name}
     {isSelf && (
-      <span className='ml-2 text-base font-normal text-slate-600'>
-        ({list.you})
-      </span>
+      <>
+        {' '}
+        <span className='ml-1 text-base font-normal text-slate-600'>
+          ({list.you})
+        </span>
+      </>
     )}
   </>
 )

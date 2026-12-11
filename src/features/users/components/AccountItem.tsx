@@ -1,4 +1,4 @@
-import { ROLE_LABELS } from '@features/panel/data/panelContent'
+import { ROLE_LABELS } from '@features/auth'
 import { cn } from '@shared/utils/cn'
 import { Link, useLocation } from 'react-router-dom'
 
@@ -43,9 +43,12 @@ export const AccountItem = ({ user, isSelf }: AccountItemProps) => {
         <p className='text-base font-semibold break-words text-slate-900'>
           {user.name}
           {isSelf && (
-            <span className='ml-2 text-sm font-normal text-slate-600'>
-              ({list.you})
-            </span>
+            <>
+              {' '}
+              <span className='ml-1 text-sm font-normal text-slate-600'>
+                ({list.you})
+              </span>
+            </>
           )}
         </p>
         <p className='text-sm break-all text-slate-600'>{user.email}</p>

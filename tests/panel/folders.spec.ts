@@ -75,9 +75,7 @@ test.describe('Panel folders', () => {
       )
       // Rita is deactivated: she is listed, but not counted.
       await expect(folder(page, 'Equipe')).toHaveText('Equipe2contas ativas')
-      await expect(folder(page, 'Gestores')).toHaveText(
-        'Gestores1gestores ativos'
-      )
+      await expect(folder(page, 'Gestores')).toHaveText('Gestores1conta ativa')
     })
 
     test('should list only the managers in the managers folder', async ({

@@ -176,7 +176,7 @@ test.describe('Account history', () => {
     }) => {
       await openAccess(page, 'usr_ana', 'Ana Souza')
 
-      await expect(history(page).getByRole('heading', { level: 3 })).toHaveText(
+      await expect(history(page).getByRole('heading', { level: 4 })).toHaveText(
         ['Hoje', 'Ontem']
       )
       await expect(history(page).getByRole('listitem')).toHaveText([

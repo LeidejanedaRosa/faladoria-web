@@ -1,7 +1,8 @@
+import { ROLE_LABELS } from '@features/auth'
 import { useDocumentMeta } from '@shared/hooks/useDocumentMeta'
 
 import { ComplaintCounts } from '../components/ComplaintCounts'
-import { PANEL_CONTENT, ROLE_LABELS } from '../data/panelContent'
+import { PANEL_CONTENT } from '../data/panelContent'
 import { usePanelUser } from '../hooks/usePanelUser'
 
 const { home } = PANEL_CONTENT

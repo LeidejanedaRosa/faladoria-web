@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 
 import { fetchStaffActions } from './services/staffActionsApi'
 
-export const STAFF_ACTIONS_QUERY_KEY = ['staff-actions'] as const
+const STAFF_ACTIONS_QUERY_KEY = ['staff-actions'] as const
 
 /** A person's actions, one page of 20 at a time: the log only grows, so it is read by cursor. */
 export const useStaffActions = (actorId: string) =>

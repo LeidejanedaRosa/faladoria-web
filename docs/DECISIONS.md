@@ -6,6 +6,51 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-11 — Auditoria de marco do fichário: porta da `panel`, títulos do drawer e legendas
+
+**Contexto**: o fichário (pastas Equipe e Gestores, drawers, filtros e histórico de ações) fechou
+uma seção do painel, e o marco pede a revisão lenta: código morto, SOLID, a11y manual e
+segurança. A varredura mecânica (cada export contra quem o importa, grep de debug, sinks de XSS)
+não achou código morto nem problema de segurança. A leitura e o passeio por teclado e pela árvore
+de acessibilidade, no build de produção, acharam cinco pontos.
+
+**Decisões**:
+
+- **A `panel` ganha um `index.ts`** com `RequireRole`, `usePanelUser` e `PanelOutletContext`.
+  Sem ele, `users` e `service-areas` importavam as pastas internas da `panel`, contra a regra de
+  imports entre features: qualquer reorganização interna quebraria as duas sem aviso. O
+  `App.tsx` continua carregando as páginas da `panel` por caminho, porque é a raiz da composição,
+  e não uma feature.
+- **`ROLE_LABELS` sai da `panel` e vai para a `auth`**, ao lado do `UserRole`. O nome de um papel
+  muda junto com o tipo: um papel novo mexe nos dois no mesmo lugar.
+- **Títulos do drawer um nível abaixo do nome**: as seções Senha, Acesso ao painel e Histórico de
+  ações são `h3`, e os dias do histórico são `h4`. O `AccountSection` nasceu quando a conta era
+  uma página inteira (nome em `h1`, seções em `h2`); no drawer, o nome desceu para `h2` e as
+  seções ficaram no mesmo nível dele. Para quem navega por títulos, elas pareciam irmãs da conta.
+  O axe não pega isso: a regra dele só vê nível pulado, e aqui não havia salto.
+- **Legenda das pastas pelo número**: "1 conta ativa", "0 contas ativas" e "2 contas ativas".
+  Antes a legenda era fixa e mostrava "1 gestores ativos". As duas pastas de contas dividem a
+  mesma regra, e "Gestores · 1 conta ativa" tira a repetição da palavra.
+- **"(você)" com um espaço de verdade**, e não só uma margem: o navegador junta texto inline sem
+  espaço, e o nome acessível era "Carla Dias(você)". A margem desceu de `ml-2` para `ml-1`, e o
+  espaço ocupa o resto: na tela, nada muda. Ver TROUBLESHOOTING (o jsdom não pegava isso).
+- **Query keys sem consumidor deixam de ser exportadas** (`STAFF_ACTIONS_QUERY_KEY`,
+  `COMPLAINT_COUNTS_QUERY_KEY`): exportar "para quando alguém precisar invalidar" é YAGNI.
+
+**Conferido e sem mudança**: ordem do Tab lógica no desktop e no celular, foco visível em todas
+as paradas, Escape devolvendo o foco a quem abriu, página de trás inerte (`<dialog>` modal), alvos
+de toque de 48px (o "Tirar cidade" tem 36px visíveis e área invisível de 48), senha temporária
+só em state, sem gravação de tela do Sentry no painel.
+
+**Alternativas rejeitadas**:
+
+- Exportar `ROLE_LABELS` pelo novo `index.ts` da `panel`: era a mudança mínima, mas deixava o
+  rótulo do papel longe do papel.
+- Passar o nível dos títulos por prop ao `ActionHistory`: ele tem um só chamador, e o nível
+  fixo vem com um comentário dizendo de onde vem.
+
+---
+
 ## 2026-12-10 — Dependabot version updates mensal, ativo quando a `feat/dashboard` chegar à `main`
 
 **Contexto**: o repositório tinha só os alertas e as correções de segurança do Dependabot, como

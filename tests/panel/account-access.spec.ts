@@ -107,7 +107,7 @@ test.describe('Account password and access', () => {
       await expect(
         page
           .getByRole('tabpanel', { name: 'Acesso' })
-          .getByRole('heading', { level: 2 })
+          .getByRole('heading', { level: 3 })
       ).toHaveText(['Senha', 'Acesso ao painel', 'Histórico de ações'])
     })
 
@@ -126,6 +126,17 @@ test.describe('Account password and access', () => {
   })
 
   test.describe('Accessibility', () => {
+    test('should name one’s own drawer with "(você)" as a word of its own', async ({
+      page,
+    }) => {
+      await openAccount(page, 'usr_carla')
+
+      // The browser joins inline text without spaces: a margin alone gave "Carla Dias(você)".
+      await expect(page.getByRole('dialog')).toHaveAccessibleName(
+        'Carla Dias (você)'
+      )
+    })
+
     test('should have no axe violations on a deactivated account', async ({
       page,
     }) => {

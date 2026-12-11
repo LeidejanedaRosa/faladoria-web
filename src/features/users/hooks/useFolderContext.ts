@@ -1,4 +1,4 @@
-import type { PanelOutletContext } from '@features/panel/hooks/usePanelUser'
+import type { PanelOutletContext } from '@features/panel'
 import { useOutletContext } from 'react-router-dom'
 
 import type { AccountGroup } from '../data/accountGroups'

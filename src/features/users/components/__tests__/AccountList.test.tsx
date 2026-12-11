@@ -111,6 +111,10 @@ describe('AccountList', () => {
       within(screen.getByText('Carla Dias').closest('li')!).getByText('(você)')
     ).toBeInTheDocument()
     expect(screen.getAllByText('(você)')).toHaveLength(1)
+    // A real space, read aloud as two words: the margin alone is only visual.
+    expect(screen.getByText('(você)').parentElement?.textContent).toBe(
+      'Carla Dias (você)'
+    )
   })
 
   it('says when the signed-in account is the only one in the team', async () => {

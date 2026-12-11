@@ -104,7 +104,7 @@ describe('ActionHistory', () => {
     expect(day('19 de novembro de 2026')).toBeInTheDocument()
     expect(
       within(day('Hoje'))
-        .getByRole('heading', { level: 3 })
+        .getByRole('heading', { level: 4 })
         .querySelector('time')
     ).toHaveAttribute('dateTime', '2026-11-22')
   })
