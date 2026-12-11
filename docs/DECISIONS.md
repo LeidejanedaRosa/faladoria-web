@@ -16,8 +16,10 @@ estiverem prontos. Resultado: todo PR para a `main` ficava `BLOCKED` (#104, #105
 `TROUBLESHOOTING.md`, "PR para a `main` fica `BLOCKED` com todos os checks verdes".
 
 **Decisão**: trazer para a `main`, agora, só a infraestrutura de CI da `feat/dashboard`:
-`ci.yml`, `pr-title.yml`, `commitlint.config.js` (no lugar do `.cjs`), `lighthouserc.cjs` e o
-template de PR. Os arquivos ficam idênticos nas duas branches, o que também evita conflito quando o
+`ci.yml`, `pr-title.yml`, `commitlint.config.js` (no lugar do `.cjs`), `lighthouserc.cjs`, o
+template de PR, o `.nvmrc` (os jobs leem a versão do Node dele; sem o arquivo, todos caíram no
+`setup-node`) e o `sonar-project.properties` (o CI passa organização e chave do projeto pela linha
+de comando; o da `main` ainda tinha as chaves de exemplo). Os arquivos ficam idênticos nas duas branches, o que também evita conflito quando o
 painel for para a `main`. O PR é empilhado sobre o #105: o job `Dependências e segredos` roda o
 `pnpm audit` completo, que só passa com as correções de dependência dele.
 
