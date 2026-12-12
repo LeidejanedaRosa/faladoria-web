@@ -33,6 +33,36 @@ quebrar sem explicação.
   `commander`, `glob` e `cosmiconfig-typescript-loader` por recursos nativos do Node 22. O audit
   segue com os mesmos 2 avisos de antes.
 
+**Arquivo com parte em stage e parte fora (correção pós-review, CodeRabbit)**: o review pediu para
+conferir se o `lint-staged` 17 preserva o que estava em stage. Teste com o mesmo cenário nas três
+versões: uma linha nova em stage, que o Prettier reformata, e outra linha nova logo abaixo, fora do
+stage.
+
+| Versão | Linhas vizinhas                                  | Linhas distantes |
+| ------ | ------------------------------------------------ | ---------------- |
+| 16.4.0 | passa                                            | passa            |
+| 17.6.3 | passa                                            | passa            |
+| 17.7.0 | **falha**: desfaz tudo, avisa e o commit não sai | passa            |
+
+Nas três versões, o stage só levou a linha que estava em stage, e um arquivo alterado só fora do
+stage não entrou no commit. A falha da 17.7.0 é efeito colateral de uma correção: até a 17.6.3, o
+patch das mudanças escondidas era salvo sem contexto (`--unified=0`) e, quando o Prettier mudava o
+número de linhas acima delas, elas voltavam **no lugar errado**, com o hook saindo com código 0 (ver a
+[issue #1878](https://github.com/lint-staged/lint-staged/issues/1878)). A 17.7.0 ancora o patch com 3
+linhas de contexto. Quando as linhas ficam perto demais, ela não consegue reaplicar, mas avisa e
+volta ao estado original, sem perder nada. Como contornar: ver `TROUBLESHOOTING.md`.
+
+**Alternativas rejeitadas**:
+
+- **Continuar no `@commitlint` 20 e no `lint-staged` 16**: o motivo da trava (Node 20) não existe
+  mais, e o `lint-staged` 16 tem o mesmo defeito da #1878: devolve linhas no lugar errado sem
+  avisar.
+- **Fixar o `lint-staged` em `~17.6.3`**, que passa no caso das linhas vizinhas: troca uma falha
+  barulhenta e segura por uma corrupção silenciosa. Um hook que bloqueia o commit é melhor que um
+  hook que deixa código quebrado.
+- **Subir os pacotes sem mexer no `engines.node`**: em Node 22 abaixo de 22.22.1, o hook quebraria
+  sem dizer por quê.
+
 ---
 
 ## 2026-12-12 — `@sentry/vite-plugin` 5.4.1 → 11.27.0
