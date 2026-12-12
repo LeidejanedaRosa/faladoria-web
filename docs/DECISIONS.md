@@ -6,6 +6,50 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-12 — `@sentry/vite-plugin` 5.4.1 → 11.27.0
+
+**Contexto**: o plugin 5.4.1 trazia o `glob` 13 (aviso moderado no audit), e a correção pedia a
+versão nova (ver a entrada da auditoria do Dependabot, "Fica para outra branch"). Antes de
+instalar, um alerta: o repositório antigo (`getsentry/sentry-javascript-bundler-plugins`) termina
+na 5.4.1, sem nenhuma 6 a 10, e o npm oferecia a 11.27.0. Um salto assim também é o padrão de um
+pacote comprometido, então a origem foi conferida antes de qualquer outra coisa:
+
+- publicado por `sentry-bot`, a mesma conta da 5.4.1 e do `@sentry/react`;
+- o código está em `packages/vite-plugin` do monorepo `getsentry/sentry-javascript`, com
+  `version: 11.27.0`;
+- o guia de migração do SDK explica: os bundler plugins passaram a viver no monorepo e a seguir a
+  numeração do SDK, por isso pularam da 5.4.1 para a 11.8.0;
+- assinatura do registro presente; atestação de origem (provenance) ausente, como já era na 5.4.1.
+
+**Decisão**: subir para a 11.27.0 e trocar `sourcemaps.filesToDeleteAfterUpload`, obsoleta na
+11.x (sai na 12), por `sourcemaps.delete: true`.
+
+**Por que `true` e não deixar vazio**: vazio, o plugin só apaga os mapas que ele mesmo ligou. O
+nosso `build.sourcemap: 'hidden'` liga os mapas por conta própria, então eles ficariam no `dist/`
+e iriam para produção com o código-fonte original. Conferido num build com `upload: false` (sem
+token e sem rede):
+
+| `sourcemaps`                       | mapas no `dist` | debug IDs | aviso de obsoleta |
+| ---------------------------------- | --------------- | --------- | ----------------- |
+| `delete: true`                     | 0               | 39 de 39  | não               |
+| vazio                              | 39              | 39 de 39  | não               |
+| `filesToDeleteAfterUpload` (atual) | 0               | 39 de 39  | sim               |
+
+**Mudança de comportamento a observar**: nos deploys que o plugin cria na Vercel, o ambiente
+passa a ser o `VERCEL_TARGET_ENV` (`production`) em vez de `vercel-production`. O SDK usa
+`VITE_SENTRY_ENVIRONMENT`, com `production` como padrão, então os dois devem passar a coincidir.
+
+**Resultado**: o audit cai de 5 avisos (4 moderados, 1 baixo) para 2. Sobram o `glob` via
+`@lhci/cli` e um `minimatch` baixo.
+
+**Validação que falta, antes do merge**: o upload real só roda com o token, que nunca passa pela
+sessão do Claude. Segue o plano da entrada da auditoria do Dependabot ("Validação do plugin 11"):
+build local de produção com `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` e
+`VITE_APP_VERSION=validation-<sha curto>`; conferir no log a release criada e o upload; conferir a
+release no Sentry com os arquivos e nenhum `.map` em `dist/`; apagar a release de teste.
+
+---
+
 ## 2026-12-12 — `App.tsx` também fala com `auth` e `users` pelo `index.ts`
 
 **Contexto**: depois da landing, o `App.tsx` ainda importava `AUTH_ROUTES` de
