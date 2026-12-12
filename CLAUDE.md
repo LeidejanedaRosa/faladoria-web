@@ -81,7 +81,7 @@ src/
 │   │   ├── schemas/       # accountFields (shared rules), newAccountSchema, accountDetailsSchema
 │   │   ├── services/      # /api/users, /api/users/:id/{update,reset-password,deactivate,reactivate}
 │   │   ├── utils/         # userErrorMessage, fieldOfApiError, accountChanges, accountFilters
-│   │   └── index.ts       # Public API for other features (useActiveAccountCounts, AccountGroup)
+│   │   └── index.ts       # Public API for other features (useActiveAccountCounts, AccountGroup) and for App.tsx's routes (GROUP_ROUTES, NEW_ACCOUNT_SEGMENT)
 │   ├── staff-actions/     # Staff action log (GET /api/staff-actions): ActionHistory, shown in the account drawer's Acesso tab
 │   │   ├── components/    # ActionHistory (states, load more), ActionDays (one heading per day), ActionItem (time, text, badge)
 │   │   ├── data/          # staffActionsContent (ACTION_TEXTS: one text per logged route)

@@ -33,10 +33,6 @@ Nenhuma no momento.
   `BLOCKED`…": dizer que a branch padrão entra sozinha no ruleset (`~DEFAULT_BRANCH`) e que
   `--branch` do `setup-github.mjs` é só para as branches extras. Origem: comentário do CodeRabbit no
   #108, que pediu `--branch main` por não saber disso.
-- **`App.tsx` importa caminhos internos de `auth` e `users`** (pequeno, investigar antes).
-  `AUTH_ROUTES` já sai do `index.ts` da `auth`, mas o barrel também reexporta páginas carregadas
-  com `lazy()`. Medir os chunks antes e depois, como na troca da landing (ver DECISIONS, 2026-12-11,
-  "`App.tsx` fala com a landing pelo `index.ts`").
 - **Histórico de quem mexeu na conta** (se fizer falta). Hoje a aba Acesso mostra o que a pessoa
   fez (`?actorId=`). "Quem redefiniu a senha dela, quem a desativou" está em `?targetId=`, numa
   segunda lista. Ver DECISIONS (2026-11-22, histórico).

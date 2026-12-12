@@ -6,6 +6,27 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-12 — `App.tsx` também fala com `auth` e `users` pelo `index.ts`
+
+**Contexto**: depois da landing, o `App.tsx` ainda importava `AUTH_ROUTES` de
+`@features/auth/data/authContent` e `GROUP_ROUTES`/`NEW_ACCOUNT_SEGMENT` de
+`@features/users/data/accountGroups`. O risco de passar pelos barrels: eles também reexportam
+`RequirePanelSession`, `useSignOut` e `useActiveAccountCounts`, e um import estático poderia
+arrastar esses módulos para o chunk principal, que todo visitante da landing baixa.
+
+**Decisão**: `AUTH_ROUTES` vem de `@features/auth` (já exportado), e `GROUP_ROUTES` e
+`NEW_ACCOUNT_SEGMENT` passam a sair do `index.ts` do `users`. As páginas com `lazy()` continuam
+com caminho interno, pelo motivo do comentário no `App.tsx`.
+
+**Conferido no build**: mesma lista de chunks e mesmos tamanhos brutos (o `index` continua com
+145,45 kB). Só o gzip de três arquivos variou 0,01 kB, ruído da ordem dos imports. O Rollup
+descarta os módulos reexportados que ninguém usa, então o barrel não pesa no chunk principal.
+
+**Regra que fica**: o barrel serve para constantes e componentes usados de forma estática; página
+com `lazy()` importa o próprio arquivo. Na dúvida, comparar os chunks antes e depois.
+
+---
+
 ## 2026-12-12 — "Tentar de novo": uma cópia só do texto e da caixa de erro
 
 **Contexto**: o BACKLOG apontava o `ComplaintCounts` (início do painel) e o `RequirePanelSession`
