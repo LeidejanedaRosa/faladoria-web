@@ -41,8 +41,6 @@ export const PANEL_CONTENT = {
     statusHeading: 'Reclamações por status',
     loading: 'Carregando os números…',
     loadError: 'Não foi possível carregar os números agora.',
-    retry: 'Tentar de novo',
-    retrying: 'Tentando de novo…',
     actionCards: {
       open: {
         label: 'Aguardando moderação',

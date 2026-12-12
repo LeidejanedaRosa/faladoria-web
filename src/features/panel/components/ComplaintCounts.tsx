@@ -1,4 +1,4 @@
-import { Button } from '@shared/components/ui'
+import { LoadError } from '@shared/components/ui'
 import { useRecoveryFocus } from '@shared/hooks/useRecoveryFocus'
 
 import { PANEL_CONTENT } from '../data/panelContent'
@@ -70,20 +70,11 @@ export const ComplaintCounts = () => {
 
   if (isRetrying || isError) {
     return (
-      <div
-        role='alert'
-        className='flex flex-col items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-5 sm:flex-row sm:items-center sm:justify-between'
-      >
-        <p className='text-base text-red-800'>{home.loadError}</p>
-        <Button
-          variant='secondary'
-          onClick={() => void retry()}
-          isLoading={isRetrying}
-          loadingText={home.retrying}
-        >
-          {home.retry}
-        </Button>
-      </div>
+      <LoadError
+        message={home.loadError}
+        isRetrying={isRetrying}
+        onRetry={() => void retry()}
+      />
     )
   }
   if (isPending) return <CountsSkeleton />
