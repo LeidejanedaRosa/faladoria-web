@@ -4,6 +4,32 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## Commit levou um arquivo que não estava em stage
+
+**Data**: 2026-12-12
+
+**Sintoma**: `git show --stat` (ou o diff do PR) mostra no commit um arquivo que você não colocou
+em stage. O hook passou sem aviso.
+
+**Causa raiz**: o arquivo mudou enquanto o `pre-commit` rodava, quase sempre porque o editor salvou
+(salvamento automático ou formatar ao salvar). Desde a 17.6, o `lint-staged` faz `git add` de todo
+arquivo rastreado que mudou durante as tarefas, não só dos que estavam em stage. É um risco aceito
+de propósito (ver a entrada do `lint-staged` 17 em `DECISIONS.md`).
+
+**Solução**, antes do push:
+
+```bash
+git reset --soft HEAD~1                # desfaz o commit; tudo continua em stage
+git restore --staged <arquivo-a-mais>  # tira só o intruso do stage
+git commit                             # refaz o commit, com o hook
+```
+
+Para não acontecer: não salvar arquivos enquanto o commit roda. Conferir com `git show --stat`
+depois de cada commit é o que pega o caso, e a `/revisao-pre-push` também olha os arquivos da
+branch.
+
+---
+
 ## Commit falha no `pre-commit` com "Failed to restore unstaged changes"
 
 **Data**: 2026-12-12
