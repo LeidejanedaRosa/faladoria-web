@@ -16,13 +16,30 @@ em stage. O hook passou sem aviso.
 arquivo rastreado que mudou durante as tarefas, não só dos que estavam em stage. É um risco aceito
 de propósito (ver a entrada do `lint-staged` 17 em `DECISIONS.md`).
 
-**Solução**, antes do push:
+**Solução**, antes do push, quando o intruso está no **último** commit:
 
 ```bash
-git reset --soft HEAD~1                # desfaz o commit; tudo continua em stage
-git restore --staged <arquivo-a-mais>  # tira só o intruso do stage
-git commit                             # refaz o commit, com o hook
+git diff --cached --name-only                          # precisa sair vazio: nada mais em stage
+git restore --source=HEAD~1 --staged <arquivo-a-mais>  # volta o intruso, no stage, à versão anterior
+git commit --amend --no-edit                           # refaz o commit sem ele, com o hook
 ```
+
+- Se o primeiro comando listar arquivos, eles iriam junto no `--amend`. Tire do stage antes
+  (`git restore --staged <arquivo>`) e coloque de volta depois.
+- O `--amend` mantém os pais do commit, então serve também para um commit de merge, desde que o
+  outro lado do merge não tenha mexido no arquivo intruso (o `HEAD~1` é o lado da sua branch).
+- A sua mudança no intruso não se perde: continua no arquivo, fora do stage.
+- Se já houver commits depois do afetado, a receita acima não serve (ela mexe só no último).
+  Use o rebase interativo:
+
+  ```bash
+  git rebase -i <commit-afetado>~1   # no editor, troque "pick" por "edit" na linha do afetado
+  git restore --source=HEAD~1 --staged <arquivo-a-mais>
+  git commit --amend --no-edit
+  git stash                          # o rebase não continua com mudança fora do stage
+  git rebase --continue
+  git stash pop                      # a sua mudança no intruso volta, fora do stage
+  ```
 
 Para não acontecer: não salvar arquivos enquanto o commit roda. Conferir com `git show --stat`
 depois de cada commit é o que pega o caso, e a `/revisao-pre-push` também olha os arquivos da
