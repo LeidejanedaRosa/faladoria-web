@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { Button } from '@shared/components/ui'
+import { UI_CONTENT } from '@shared/data/uiContent'
 import { useRecoveryFocus } from '@shared/hooks/useRecoveryFocus'
 import { Navigate, useLocation } from 'react-router-dom'
 
@@ -34,9 +35,9 @@ export const RequirePanelSession = ({ render }: RequirePanelSessionProps) => {
         <Button
           onClick={() => void retry()}
           isLoading={isRetrying}
-          loadingText={guard.retrying}
+          loadingText={UI_CONTENT.retrying}
         >
-          {guard.retry}
+          {UI_CONTENT.retry}
         </Button>
       </FullPageStatus>
     )

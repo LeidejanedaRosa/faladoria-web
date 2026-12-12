@@ -56,8 +56,6 @@ export const AUTH_CONTENT = {
   guard: {
     checking: 'Carregando o painel…',
     checkFailed: 'Não foi possível verificar o seu acesso agora.',
-    retry: 'Tentar de novo',
-    retrying: 'Tentando de novo…',
   },
   validation: {
     emailRequired: 'Informe o e-mail.',

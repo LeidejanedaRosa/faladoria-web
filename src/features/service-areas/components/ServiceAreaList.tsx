@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { Button } from '@shared/components/ui'
+import { LoadError } from '@shared/components/ui'
 import { useRecoveryFocus } from '@shared/hooks/useRecoveryFocus'
 
 import { SERVICE_AREAS_CONTENT } from '../data/serviceAreasContent'
@@ -54,20 +54,11 @@ export const ServiceAreaList = ({
 
   if (isRetrying || isError) {
     return (
-      <div
-        role='alert'
-        className='flex flex-col items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-5 sm:flex-row sm:items-center sm:justify-between'
-      >
-        <p className='text-base text-red-800'>{list.loadError}</p>
-        <Button
-          variant='secondary'
-          onClick={() => void retry()}
-          isLoading={isRetrying}
-          loadingText={list.retrying}
-        >
-          {list.retry}
-        </Button>
-      </div>
+      <LoadError
+        message={list.loadError}
+        isRetrying={isRetrying}
+        onRetry={() => void retry()}
+      />
     )
   }
   if (isPending) return <ListSkeleton />

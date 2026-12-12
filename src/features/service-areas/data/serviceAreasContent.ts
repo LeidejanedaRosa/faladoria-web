@@ -39,8 +39,6 @@ export const SERVICE_AREAS_CONTENT = {
     emptyRemoved: 'Nenhuma cidade removida.',
     loading: 'Carregando as cidades…',
     loadError: 'Não foi possível carregar as cidades agora.',
-    retry: 'Tentar de novo',
-    retrying: 'Tentando de novo…',
   },
   row: {
     edit: 'Corrigir',
