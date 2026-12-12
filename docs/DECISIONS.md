@@ -6,6 +6,28 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-11 — `App.tsx` fala com a landing pelo `index.ts`
+
+**Contexto**: o `landing/index.ts` existia, mas ninguém o importava: o `App.tsx` usava
+`@features/landing/pages`. O BACKLOG deixou a escolha entre apagar o arquivo ou passar o `App.tsx`
+por ele.
+
+**Decisão**: o `App.tsx` importa `HomePage`, `PrivacyPolicyPage`, `TermsOfUsePage` e
+`NotFoundPage` de `@features/landing`. Toda feature com algo usado de fora tem um `index.ts` como
+porta (`auth`, `panel`, `users`, `service-areas`, `staff-actions`); apagar o da landing a deixaria
+como exceção.
+
+**Por que não muda o code splitting**: o comentário do `App.tsx` sobre caminhos internos vale para
+páginas com `lazy()`, que precisam do caminho próprio para virar chunk separado. As páginas da
+landing são importadas direto e já iam no chunk principal. Conferido no build: mesma lista de
+chunks, com os mesmos tamanhos, antes e depois.
+
+**Alternativa rejeitada**: apagar o `index.ts`. Removeria código morto, mas abriria exceção à regra
+de imports entre features, e a próxima pessoa a usar algo da landing de fora teria de recriar a
+porta.
+
+---
+
 ## 2026-12-11 — CI do template na `main` antes do painel
 
 **Contexto**: o ruleset "Proteger branches de integração" vale para a `main` e a `feat/dashboard`

@@ -42,7 +42,8 @@ src/
 │   │   ├── hooks/         # Transparency board queries (TanStack Query)
 │   │   ├── services/      # Calls to the API's public routes
 │   │   ├── utils/         # Pure board rules (stat cards, public day format)
-│   │   └── pages/         # HomePage, LegalPageLayout, NotFoundPage
+│   │   ├── pages/         # HomePage, LegalPageLayout, NotFoundPage
+│   │   └── index.ts       # Public API (the eager pages App.tsx routes to)
 │   ├── guide/             # Guia do SUS feature
 │   │   ├── components/
 │   │   ├── data/
