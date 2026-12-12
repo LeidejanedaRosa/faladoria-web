@@ -4,6 +4,37 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## Commit falha no `pre-commit` com "Failed to restore unstaged changes"
+
+**Data**: 2026-12-12
+
+**Sintoma**: o `lint-staged` roda o ESLint e o Prettier sem erro, mas termina com
+`✖ Failed to restore unstaged changes!` e `Reverting to original state because of errors…`. O
+commit não é criado. O arquivo volta exatamente como estava antes do `git commit`.
+
+**Causa raiz**: um arquivo com parte em stage e parte fora, com as duas partes a menos de 3 linhas
+uma da outra, e uma tarefa (quase sempre o Prettier) mudando a parte em stage. Para rodar as
+tarefas só sobre o que vai para o commit, o `lint-staged` esconde a parte de fora num patch e
+reaplica esse patch no fim. Desde a 17.7.0, o patch leva 3 linhas de contexto para não voltar no
+lugar errado (ver a entrada do `lint-staged` 17 em `DECISIONS.md`). Se o Prettier mudou essas
+linhas de contexto, o patch não encaixa mais.
+
+```
+stage:      export const a   =  1   ← o Prettier vira "export const a = 1"
+fora:       export const b = 2      ← o contexto deste patch era a linha de cima, que mudou
+```
+
+**Solução** (uma das duas):
+
+- colocar o arquivo inteiro no stage (`git add <arquivo>`), se a outra parte também for para o
+  commit;
+- rodar o Prettier no arquivo antes de colocar a parte em stage, para o hook não ter o que mudar.
+
+Não rebaixe o `lint-staged` para fugir do erro: as versões antigas não falham, mas devolvem as
+linhas no lugar errado sem avisar.
+
+---
+
 ## E2E da meta description do Guia falha de vez em quando no Mobile Safari
 
 **Data**: 2026-12-11
