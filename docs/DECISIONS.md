@@ -69,8 +69,18 @@ com o defeito da #1878 (a linha de fora do stage foi parar no meio de um array).
       cópia local
 ```
 
-Decisão: ficar na 17.7.0, e o template passa para ela também (DECISIONS do template, 2026-12-12).
-Como conferir: ver `TROUBLESHOOTING.md`, "Commit levou um arquivo que não estava em stage".
+**O caminho do segredo (correção pós-review, CodeRabbit)**: o `pre-commit` rodava o gitleaks
+**antes** do `lint-staged`. Um arquivo que entra no stage pelo efeito acima escapava da varredura
+local, e o `pre-push` não varre nada. Um segredo nesse arquivo chegaria ao GitHub no push, antes
+do gitleaks do CI. Reproduzido com um token falso no formato `ghp_…`, escrito no `README.md`
+durante o hook: na ordem antiga, o gitleaks saiu com 0 e o token ficou no stage; com o gitleaks
+depois do `lint-staged`, ele achou o token e barrou o commit. Por isso o `pre-commit` passou a
+rodar `lint-staged` → gitleaks → type-check: um segredo não chega ao remoto sem passar pela
+varredura do stage final. O type-check não põe nada no stage, então pode ficar por último.
+
+Decisão: ficar na 17.7.0, com o gitleaks depois do `lint-staged`. O template passa para as duas
+coisas também (DECISIONS do template, 2026-12-12). Como conferir: ver `TROUBLESHOOTING.md`,
+"Commit levou um arquivo que não estava em stage".
 
 **Alternativas rejeitadas**:
 
