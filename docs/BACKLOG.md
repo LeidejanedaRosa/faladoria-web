@@ -29,9 +29,14 @@ Nenhuma no momento.
 
   Ver DECISIONS (2026-11-21, filtros).
 
-- **`src/features/landing/index.ts` sem uso** (pequeno). Ninguém importa o barrel da landing: o
-  `App.tsx` usa `@features/landing/pages`. Decidir entre apagar o arquivo ou passar o `App.tsx` por
-  ele.
+- **Próximo lote de docs** (pequeno). No `TROUBLESHOOTING.md`, entrada "PR para a `main` fica
+  `BLOCKED`…": dizer que a branch padrão entra sozinha no ruleset (`~DEFAULT_BRANCH`) e que
+  `--branch` do `setup-github.mjs` é só para as branches extras. Origem: comentário do CodeRabbit no
+  #108, que pediu `--branch main` por não saber disso.
+- **`App.tsx` importa caminhos internos de `auth` e `users`** (pequeno, investigar antes).
+  `AUTH_ROUTES` já sai do `index.ts` da `auth`, mas o barrel também reexporta páginas carregadas
+  com `lazy()`. Medir os chunks antes e depois, como na troca da landing (ver DECISIONS, 2026-12-11,
+  "`App.tsx` fala com a landing pelo `index.ts`").
 - **"Tentar de novo" num lugar só** (pequeno, sem data). O `LoadError` de `shared/ui` usa
   `UI_CONTENT.retry`, mas `ComplaintCounts` (painel) e `RequirePanelSession` (login) repetem o mesmo
   texto e o mesmo botão com cópias próprias. Passar os dois para o `LoadError` tira três cópias.
