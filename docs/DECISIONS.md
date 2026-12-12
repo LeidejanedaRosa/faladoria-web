@@ -6,6 +6,30 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-12 — "Tentar de novo": uma cópia só do texto e da caixa de erro
+
+**Contexto**: o BACKLOG apontava o `ComplaintCounts` (início do painel) e o `RequirePanelSession`
+(portão do painel) repetindo o texto e o botão do `LoadError` de `shared/ui`. Na investigação
+apareceu uma terceira cópia, no `ServiceAreaList` (cidades atendidas).
+
+**Decisão**:
+
+- `ComplaintCounts` e `ServiceAreaList` usam o `<LoadError>`. O markup deles era cópia exata do
+  componente, até nas classes, então a tela não muda. Saem as chaves `retry`/`retrying` do
+  `panelContent` e do `serviceAreasContent`.
+- `RequirePanelSession` mantém o próprio layout e só passa a ler o texto de `UI_CONTENT`. Sai o par
+  `retry`/`retrying` do `authContent`.
+
+**Por que o portão não usa o `LoadError`**: ali a falha ocupa a página inteira e o botão é a única
+ação possível, por isso ele é primário e centralizado. A caixa vermelha com botão secundário do
+`LoadError` serve para um bloco que falhou dentro de uma página que funciona; no portão, rebaixaria
+a ação principal. O que se repetia no portão era só o texto.
+
+**Alternativa rejeitada**: dar ao `LoadError` uma variante de página inteira. Seria um parâmetro a
+mais para um único uso, sem ganho sobre o componente atual.
+
+---
+
 ## 2026-12-11 — `App.tsx` fala com a landing pelo `index.ts`
 
 **Contexto**: o `landing/index.ts` existia, mas ninguém o importava: o `App.tsx` usava
