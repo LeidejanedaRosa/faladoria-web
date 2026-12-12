@@ -1,16 +1,13 @@
 import { lazy, Suspense } from 'react'
 
-import { AUTH_ROUTES } from '@features/auth/data/authContent'
+import { AUTH_ROUTES } from '@features/auth'
 import {
   HomePage,
   NotFoundPage,
   PrivacyPolicyPage,
   TermsOfUsePage,
 } from '@features/landing'
-import {
-  GROUP_ROUTES,
-  NEW_ACCOUNT_SEGMENT,
-} from '@features/users/data/accountGroups'
+import { GROUP_ROUTES, NEW_ACCOUNT_SEGMENT } from '@features/users'
 import { ErrorBoundary } from '@shared/components/error'
 import { GUIDE_ROUTES, PANEL_ROUTES } from '@shared/data'
 import { Route, Routes } from 'react-router-dom'
