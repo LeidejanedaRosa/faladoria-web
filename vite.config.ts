@@ -22,7 +22,9 @@ export default defineConfig({
             sourcemaps: {
               assets: './dist/**',
               ignore: ['node_modules'],
-              filesToDeleteAfterUpload: ['./dist/**/*.map'],
+              // true, not unset: unset only deletes maps the plugin turned on itself, and
+              // build.sourcemap below turns them on, so they would ship in dist/.
+              delete: true,
             },
             release: {
               name: sentryBuild.release,
