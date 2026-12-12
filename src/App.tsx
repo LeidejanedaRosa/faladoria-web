@@ -6,7 +6,7 @@ import {
   NotFoundPage,
   PrivacyPolicyPage,
   TermsOfUsePage,
-} from '@features/landing/pages'
+} from '@features/landing'
 import {
   GROUP_ROUTES,
   NEW_ACCOUNT_SEGMENT,
