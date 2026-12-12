@@ -44,13 +44,33 @@ stage.
 | 17.6.3 | passa                                            | passa            |
 | 17.7.0 | **falha**: desfaz tudo, avisa e o commit não sai | passa            |
 
-Nas três versões, o stage só levou a linha que estava em stage, e um arquivo alterado só fora do
-stage não entrou no commit. A falha da 17.7.0 é efeito colateral de uma correção: até a 17.6.3, o
+Nas três versões, o stage só levou a linha que estava em stage. Um arquivo alterado só fora do
+stage, e que nenhuma tarefa tocou, não entrou no commit. Um arquivo que muda **durante** o hook entra
+(ver "Risco que fica", abaixo). A falha da 17.7.0 é efeito colateral de uma correção: até a 17.6.3, o
 patch das mudanças escondidas era salvo sem contexto (`--unified=0`) e, quando o Prettier mudava o
 número de linhas acima delas, elas voltavam **no lugar errado**, com o hook saindo com código 0 (ver a
 [issue #1878](https://github.com/lint-staged/lint-staged/issues/1878)). A 17.7.0 ancora o patch com 3
 linhas de contexto. Quando as linhas ficam perto demais, ela não consegue reaplicar, mas avisa e
 volta ao estado original, sem perder nada. Como contornar: ver `TROUBLESHOOTING.md`.
+
+**Risco que fica (achado depois do merge, ao levar a versão para o `react-vite-template`)**: desde
+a 17.6, depois das tarefas, o `lint-staged` compara o diff fora do stage de **todos** os arquivos
+rastreados, antes e depois, e faz `git add` de qualquer um que mudou (`updateIndex` em
+`lib/gitWorkflow.js`). Se o editor salvar outro arquivo enquanto o hook roda, esse arquivo vai para
+o commit sem nunca ter ido para o stage. Reproduzido: com só um `.ts` em stage e uma tarefa que
+escreve no `README.md`, a 17.7.0 pôs os dois no commit, e a 17.5.1 só o `.ts`. O `--hide-unstaged`
+não evita. O template estava em `~17.5.1` justamente por isso, e a mesma comparação mostrou a 17.5.1
+com o defeito da #1878 (a linha de fora do stage foi parar no meio de um array).
+
+```
+17.7  arquivo a mais no commit   →  aparece no git show --stat, no diff do PR e no CodeRabbit;
+                                    desfaz com --amend antes do push
+17.5  código fora do lugar na    →  só aparece se alguém rodar o type-check ou reparar no editor
+      cópia local
+```
+
+Decisão: ficar na 17.7.0, e o template passa para ela também (DECISIONS do template, 2026-12-12).
+Como conferir: ver `TROUBLESHOOTING.md`, "Commit levou um arquivo que não estava em stage".
 
 **Alternativas rejeitadas**:
 
@@ -62,6 +82,9 @@ volta ao estado original, sem perder nada. Como contornar: ver `TROUBLESHOOTING.
   hook que deixa código quebrado.
 - **Subir os pacotes sem mexer no `engines.node`**: em Node 22 abaixo de 22.22.1, o hook quebraria
   sem dizer por quê.
+- **Voltar para a `~17.5.1`, como estava o template**: evita o arquivo a mais no commit, mas traz de
+  volta a linha no lugar errado sem aviso. O erro no commit passa por três revisões antes da
+  `main`; o erro na cópia local, por nenhuma.
 
 ---
 
