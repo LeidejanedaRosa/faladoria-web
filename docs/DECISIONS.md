@@ -6,6 +6,35 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-12 — `@commitlint` 20 → 21 e `lint-staged` 16 → 17, com Node mínimo 22.22.1
+
+**Contexto**: os dois ficaram travados de propósito quando o projeto ainda rodava em Node 20 (ver
+as entradas do commitlint e de 2026-10-22). Desde a entrada do Lighthouse CI 0.16, o CI roda Node
+24 (`.nvmrc`) e o `engines.node` é `>=22.19.0`, e lá ficou anotado que subir os dois seria uma
+branch própria. As quebras das majors:
+
+| Pacote           | Quebra                                                                     | Efeito aqui                                          |
+| ---------------- | -------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `@commitlint` 21 | Node 22 no mínimo; a saída mostra a mensagem a partir de uma linha nova    | nenhum: o CI e a máquina estão no Node 24            |
+| `lint-staged` 17 | Node 22.22.1 no mínimo; Git 2.32 no mínimo; o `yaml` passou a ser opcional | config em `.lintstagedrc.json`, sem `yaml`; Git 2.43 |
+
+**Decisão**: subir os dois e levar o `engines.node` para `>=22.22.1`, o maior mínimo entre as
+dependências. Assim quem estiver num Node 22 antigo recebe o aviso do pnpm, em vez de ver um hook
+quebrar sem explicação.
+
+**Validação**:
+
+- commitlint: mensagem válida passa; `update stuff` é recusada (`type-empty`, `subject-empty`); um
+  título de 77 caracteres é recusado (`header-max-length`); o título de PR no formato do
+  `pr-title.yml` (`... (#113)`) passa;
+- lint-staged: um arquivo mal formatado em stage saiu do hook formatado pelo ESLint e pelo
+  Prettier, e foi recolocado no stage;
+- o lockfile encolheu (cerca de 180 linhas a menos): as duas libs trocaram dependências como
+  `commander`, `glob` e `cosmiconfig-typescript-loader` por recursos nativos do Node 22. O audit
+  segue com os mesmos 2 avisos de antes.
+
+---
+
 ## 2026-12-12 — `@sentry/vite-plugin` 5.4.1 → 11.27.0
 
 **Contexto**: o plugin 5.4.1 trazia o `glob` 13 (aviso moderado no audit), e a correção pedia a
