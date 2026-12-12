@@ -69,9 +69,10 @@ com o defeito da #1878 (a linha de fora do stage foi parar no meio de um array).
       cópia local
 ```
 
-Desfazer não é só um `--amend`, que refaria o commit com o mesmo stage. Primeiro volta-se o
-intruso, só no stage, à versão do commit anterior (`git restore --source=HEAD~1 --staged <arquivo>`),
-e depois `git commit --amend --no-edit`. A mudança dele continua no arquivo, fora do stage. A receita
+Desfazer não é só um `--amend`, que refaria o commit com o mesmo stage. Primeiro volta-se o intruso
+à versão do commit anterior (`git restore --source=HEAD~1 --staged --worktree <arquivo>`), depois
+`git commit --amend --no-edit`, e por fim a mudança dele volta ao arquivo, fora do stage, a partir
+do commit de antes do `--amend` (`git restore --source=HEAD@{1} --worktree <arquivo>`). A receita
 completa está no `TROUBLESHOOTING.md`, "Commit levou um arquivo que não estava em stage".
 
 **O caminho do segredo (correção pós-review, CodeRabbit)**: o `pre-commit` rodava o gitleaks
