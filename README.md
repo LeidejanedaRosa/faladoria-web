@@ -416,8 +416,8 @@ Formatação automática com `@trivago/prettier-plugin-sort-imports` + `prettier
 
 **`pre-commit`**:
 
-- Secret scan (`gitleaks`)
 - lint-staged: `.ts`/`.tsx` → ESLint --fix + Prettier; `.json`/`.md`/`.css` → Prettier
+- Secret scan (`gitleaks`), depois do lint-staged para varrer também o que ele pôs no stage
 - Verificação de tipos TypeScript (`pnpm type-check`)
 
 **`commit-msg`**:
