@@ -15,6 +15,7 @@
 - React
 - Vite
 - TanStack Query (server state)
+- React Hook Form + Zod (forms and validation)
 - TypeScript
 - Tailwind CSS
 - Path Aliases
@@ -41,33 +42,70 @@ src/
 │   │   ├── hooks/         # Transparency board queries (TanStack Query)
 │   │   ├── services/      # Calls to the API's public routes
 │   │   ├── utils/         # Pure board rules (stat cards, public day format)
-│   │   └── pages/         # HomePage, LegalPageLayout, NotFoundPage
+│   │   ├── pages/         # HomePage, LegalPageLayout, NotFoundPage
+│   │   └── index.ts       # Public API (the eager pages App.tsx routes to)
 │   ├── guide/             # Guia do SUS feature
 │   │   ├── components/
 │   │   ├── data/
 │   │   └── pages/
-│   ├── auth/              # future
-│   │   ├── components/
-│   │   ├── hooks/
-│   │   └── pages/
-│   └── dashboard/         # future
-│       ├── components/
-│       ├── hooks/
-│       └── pages/
+│   ├── auth/              # Panel login and password change (/dashboard/entrar, /trocar-senha); index.ts exports AUTH_ROUTES, ROLE_LABELS
+│   │   ├── components/    # AuthLayout (sliding card), Login/ChangePassword cards, forms, RequirePanelSession (guard)
+│   │   ├── data/          # authContent (copy, routes), passwordRules, roleLabels
+│   │   ├── hooks/         # useSession, useSignIn, useChangePassword(Form), useSignOut
+│   │   ├── pages/         # AuthPage (one page, two modes)
+│   │   ├── schemas/       # Zod schemas for the forms
+│   │   ├── services/      # Calls to /api/auth/*
+│   │   └── utils/         # authErrorMessage (API code → Portuguese text), returnPath
+│   ├── panel/             # Panel shell (layout, menu) and home page (/dashboard)
+│   │   ├── components/    # PanelLayout, PanelHeader (person badge), PanelSidebar (logo, nav, sign out; sidebar and phone menu), PanelNav (main + settings groups), PanelMobileMenu, PanelFoldersLayout (parent route: admin's folders + page), PanelFolders, ComplaintCounts, RequireRole
+│   │   ├── data/          # panelContent (copy)
+│   │   ├── hooks/         # usePanelUser (outlet context), useComplaintCounts
+│   │   ├── pages/         # PanelRoot (guard + layout), PanelHomePage
+│   │   ├── services/      # Calls to /api/complaints/counts
+│   │   ├── utils/         # initialsOf
+│   │   └── index.ts       # Public API for other features (RequireRole, usePanelUser, PanelOutletContext)
+│   ├── service-areas/     # Served cities (/dashboard/cidades, admin only)
+│   │   ├── components/    # CityFields (state + IBGE city), add/edit forms, list, row, remove dialog
+│   │   ├── data/          # serviceAreasContent, brazilianStates
+│   │   ├── hooks/         # useServiceAreas, mutations, useIbgeCities, useAccountsInCity, actions
+│   │   ├── pages/         # ServiceAreasPage, ServiceAreasRoute (RequireRole + page, one lazy chunk)
+│   │   ├── schemas/       # cityLocationSchema
+│   │   ├── services/      # /api/service-areas/*, IBGE localities
+│   │   ├── utils/         # serviceAreaErrorMessage, formatDay
+│   │   └── index.ts       # Public API for other features (useServiceAreas, ServiceArea)
+│   ├── users/             # Accounts: team and managers folders (/dashboard/equipe, /dashboard/gestores), each with drawers at /:userId and /nova, admin only
+│   │   ├── components/    # AccountList/Item, FilteredAccountList, AccountFilters (state → city → search), StatusBadge, LoadError, NewAccountForm, AccountSection, AccountDetailsForm, AccountCitiesField, PasswordSection, AccessSection, RoleField (+ FixedRole), CityTagsField, TemporaryPasswordDialog, HistorySection (staff-actions history with account and city names)
+│   │   ├── data/          # usersContent, accountRules, accountGroups (which roles each folder holds, folder and drawer routes)
+│   │   ├── hooks/         # useUsers/useUser/useActiveAccountCounts, useCreateUser, useUpdateUser, useAccountMutations (reset, deactivate/reactivate), usersCache, useNewAccountForm, useNewAccountFlow, useAccountDetailsForm, usePasswordResetFlow, useAccessFlow, useCloseDrawer, useFolderContext, useAccountFilters (filters in the address)
+│   │   ├── pages/         # TeamPage/TeamRoute (folder list + <Outlet> for the drawers, RequireRole), AccountDrawerPage (Dados / Acesso tabs), NewAccountDrawerPage (one lazy chunk each)
+│   │   ├── schemas/       # accountFields (shared rules), newAccountSchema, accountDetailsSchema
+│   │   ├── services/      # /api/users, /api/users/:id/{update,reset-password,deactivate,reactivate}
+│   │   ├── utils/         # userErrorMessage, fieldOfApiError, accountChanges, accountFilters
+│   │   └── index.ts       # Public API for other features (useActiveAccountCounts, AccountGroup) and for App.tsx's routes (GROUP_ROUTES, NEW_ACCOUNT_SEGMENT)
+│   ├── staff-actions/     # Staff action log (GET /api/staff-actions): ActionHistory, shown in the account drawer's Acesso tab
+│   │   ├── components/    # ActionHistory (states, load more), ActionDays (one heading per day), ActionItem (time, text, badge)
+│   │   ├── data/          # staffActionsContent (ACTION_TEXTS: one text per logged route)
+│   │   ├── services/      # /api/staff-actions (by actorId, cursor pages)
+│   │   ├── utils/         # describeAction (text + outcome, target names), groupByDay (Brasília time)
+│   │   ├── useStaffActions.ts  # Infinite query by cursor
+│   │   └── index.ts       # Public API (ActionHistory, TargetNames): the caller hands in the names of accounts and cities
+│   └── complaints/, notifications/   # future: one feature per API domain
 └── shared/
     ├── components/
-    │   ├── ui/            # Reusable UI (icons, AccessibleLink, WhatsAppCTA, etc.)
+    │   ├── ui/            # Reusable UI (icons, AccessibleLink, WhatsAppCTA, Button, TextField, PasswordField, SelectField, Combobox, ConfirmDialog, Drawer, Tabs, FormAlert, StatusMessage, LoadError)
     │   ├── layout/        # Header, Footer, Container, PageShell
     │   ├── error/         # ErrorBoundary, SectionErrorFallback
     │   └── seo/           # JsonLdScript, BreadcrumbSchema
-    ├── data/              # Global constants (COMPANY_INFO, structuredData, etc.)
-    ├── hooks/             # Shared hooks (useDocumentMeta, useFocusTrap, etc.)
+    ├── data/              # Global constants (COMPANY_INFO, structuredData, PANEL_ROUTES, UI_CONTENT, etc.)
+    ├── hooks/             # Shared hooks (useDocumentMeta, useFocusTrap, useRecoveryFocus, useSidebar, useCombobox, useModalDialog, etc.)
     ├── lib/               # Sentry, api/ (HTTP client for faladoria-backend)
     ├── types/
-    └── utils/             # cn, slugify, formatPercentage, reportWebVitals
+    └── utils/             # cn, slugify, formatPercentage, reportWebVitals, normalizeForSearch, rankMatches, joinIds, mergeRefs, isFocusLost
 ```
 
 **Splitting criterion**: If only one feature uses it → goes into that feature. If two or more features use it → goes into `shared/`.
+
+**Cross-feature imports**: a feature uses another only through that feature's `index.ts` (e.g. `@features/service-areas`), never its internal folders. Data a feature owns (its query and cache) stays in it and is exported there, instead of moving to `shared/`.
 
 **Internal subfolder criterion**: Features organize their `components/` directory based on the nature of their components — not by count:
 
@@ -77,7 +115,7 @@ src/
 | `components/forms/`    | When the feature has multiple distinct form components                                            |
 | `components/` (flat)   | Components that don't share a common structural role — keep flat until a natural grouping emerges |
 
-Add a `hooks/` subdirectory only when the feature has more than one custom hook. A single hook lives directly in the feature root (e.g., `features/guide/useGuide.ts`), alongside `index.ts`. The target structure shows `hooks/` in `auth/` and `dashboard/` because those features are expected to have multiple hooks by nature.
+Add a `hooks/` subdirectory only when the feature has more than one custom hook. A single hook lives directly in the feature root (e.g., `features/guide/useGuide.ts`), alongside `index.ts`. The panel features (`auth/` and the ones to come) have `hooks/` because they have several hooks by nature.
 
 ## Naming Conventions
 

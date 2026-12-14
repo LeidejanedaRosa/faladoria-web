@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/react'
+import { isPanelPath } from '@shared/data/routes'
 
 const BROWSER_EXTENSION_SCHEMES = ['chrome-extension://', 'moz-extension://']
 
@@ -22,6 +23,28 @@ function isExternalOrigin(filename: string): boolean {
   }
 }
 
+type SampleRateVariable =
+  | 'VITE_SENTRY_TRACES_SAMPLE_RATE'
+  | 'VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE'
+  | 'VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE'
+
+/**
+ * A rate from 0 to 1. 0 is a rate ("sample nothing"), not a missing value: `Number(x) || fallback`
+ * turned it into the fallback. A value outside 0 to 1 keeps the fallback, with a warning, instead
+ * of breaking the app over its own monitoring.
+ */
+function sampleRate(variable: SampleRateVariable, fallback: number): number {
+  const raw = import.meta.env[variable]
+  if (raw === undefined || raw.trim() === '') return fallback
+  const rate = Number(raw)
+  if (Number.isFinite(rate) && rate >= 0 && rate <= 1) return rate
+  // eslint-disable-next-line no-console
+  console.warn(
+    `${variable}="${raw}" is not a rate from 0 to 1; using ${fallback}.`
+  )
+  return fallback
+}
+
 export function initSentry() {
   const dsn = import.meta.env.VITE_SENTRY_DSN
   const environment = import.meta.env.VITE_SENTRY_ENVIRONMENT || 'production'
@@ -37,21 +60,27 @@ export function initSentry() {
     environment,
     integrations: [
       Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration({
-        maskAllText: true,
-        blockAllMedia: true,
-      }),
+      // The panel shows health data about real people: its screen is never recorded. It is only
+      // reached by typing the address (a full page load), so checking at start-up is enough.
+      ...(isPanelPath(window.location.pathname)
+        ? []
+        : [
+            Sentry.replayIntegration({
+              maskAllText: true,
+              blockAllMedia: true,
+            }),
+          ]),
     ],
 
-    // Performance Monitoring
-    tracesSampleRate:
-      Number(import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE) || 1.0,
-
-    // Session Replay
-    replaysSessionSampleRate:
-      Number(import.meta.env.VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE) || 0.1,
-    replaysOnErrorSampleRate:
-      Number(import.meta.env.VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE) || 1.0,
+    tracesSampleRate: sampleRate('VITE_SENTRY_TRACES_SAMPLE_RATE', 1),
+    replaysSessionSampleRate: sampleRate(
+      'VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE',
+      0.1
+    ),
+    replaysOnErrorSampleRate: sampleRate(
+      'VITE_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE',
+      1
+    ),
 
     beforeSend(event, _hint) {
       const frames = event.exception?.values?.[0]?.stacktrace?.frames ?? []

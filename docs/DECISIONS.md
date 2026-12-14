@@ -6,6 +6,215 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-12 — `@commitlint` 20 → 21 e `lint-staged` 16 → 17, com Node mínimo 22.22.1
+
+**Contexto**: os dois ficaram travados de propósito quando o projeto ainda rodava em Node 20 (ver
+as entradas do commitlint e de 2026-10-22). Desde a entrada do Lighthouse CI 0.16, o CI roda Node
+24 (`.nvmrc`) e o `engines.node` é `>=22.19.0`, e lá ficou anotado que subir os dois seria uma
+branch própria. As quebras das majors:
+
+| Pacote           | Quebra                                                                     | Efeito aqui                                          |
+| ---------------- | -------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `@commitlint` 21 | Node 22 no mínimo; a saída mostra a mensagem a partir de uma linha nova    | nenhum: o CI e a máquina estão no Node 24            |
+| `lint-staged` 17 | Node 22.22.1 no mínimo; Git 2.32 no mínimo; o `yaml` passou a ser opcional | config em `.lintstagedrc.json`, sem `yaml`; Git 2.43 |
+
+**Decisão**: subir os dois e levar o `engines.node` para `>=22.22.1`, o maior mínimo entre as
+dependências. Assim quem estiver num Node 22 antigo recebe o aviso do pnpm, em vez de ver um hook
+quebrar sem explicação.
+
+**Validação**:
+
+- commitlint: mensagem válida passa; `update stuff` é recusada (`type-empty`, `subject-empty`); um
+  título de 77 caracteres é recusado (`header-max-length`); o título de PR no formato do
+  `pr-title.yml` (`... (#113)`) passa;
+- lint-staged: um arquivo mal formatado em stage saiu do hook formatado pelo ESLint e pelo
+  Prettier, e foi recolocado no stage;
+- o lockfile encolheu (cerca de 180 linhas a menos): as duas libs trocaram dependências como
+  `commander`, `glob` e `cosmiconfig-typescript-loader` por recursos nativos do Node 22. O audit
+  segue com os mesmos 2 avisos de antes.
+
+**Arquivo com parte em stage e parte fora (correção pós-review, CodeRabbit)**: o review pediu para
+conferir se o `lint-staged` 17 preserva o que estava em stage. Teste com o mesmo cenário nas três
+versões: uma linha nova em stage, que o Prettier reformata, e outra linha nova logo abaixo, fora do
+stage.
+
+| Versão | Linhas vizinhas                                  | Linhas distantes |
+| ------ | ------------------------------------------------ | ---------------- |
+| 16.4.0 | passa                                            | passa            |
+| 17.6.3 | passa                                            | passa            |
+| 17.7.0 | **falha**: desfaz tudo, avisa e o commit não sai | passa            |
+
+Nas três versões, o stage só levou a linha que estava em stage. Um arquivo alterado só fora do
+stage, e que nenhuma tarefa tocou, não entrou no commit. Um arquivo que muda **durante** o hook entra
+(ver "Risco que fica", abaixo). A falha da 17.7.0 é efeito colateral de uma correção: até a 17.6.3, o
+patch das mudanças escondidas era salvo sem contexto (`--unified=0`) e, quando o Prettier mudava o
+número de linhas acima delas, elas voltavam **no lugar errado**, com o hook saindo com código 0 (ver a
+[issue #1878](https://github.com/lint-staged/lint-staged/issues/1878)). A 17.7.0 ancora o patch com 3
+linhas de contexto. Quando as linhas ficam perto demais, ela não consegue reaplicar, mas avisa e
+volta ao estado original, sem perder nada. Como contornar: ver `TROUBLESHOOTING.md`.
+
+**Risco que fica (achado depois do merge, ao levar a versão para o `react-vite-template`)**: desde
+a 17.6, depois das tarefas, o `lint-staged` compara o diff fora do stage de **todos** os arquivos
+rastreados, antes e depois, e faz `git add` de qualquer um que mudou (`updateIndex` em
+`lib/gitWorkflow.js`). Se o editor salvar outro arquivo enquanto o hook roda, esse arquivo vai para
+o commit sem nunca ter ido para o stage. Reproduzido: com só um `.ts` em stage e uma tarefa que
+escreve no `README.md`, a 17.7.0 pôs os dois no commit, e a 17.5.1 só o `.ts`. O `--hide-unstaged`
+não evita. O template estava em `~17.5.1` justamente por isso, e a mesma comparação mostrou a 17.5.1
+com o defeito da #1878 (a linha de fora do stage foi parar no meio de um array).
+
+```
+17.7  arquivo a mais no commit   →  aparece no git show --stat, no diff do PR e no CodeRabbit;
+                                    desfaz antes do push (ver abaixo)
+17.5  código fora do lugar na    →  só aparece se alguém rodar o type-check ou reparar no editor
+      cópia local
+```
+
+Desfazer não é só um `--amend`, que refaria o commit com o mesmo stage. Primeiro volta-se o intruso
+à versão do commit anterior (`git restore --source=HEAD~1 --staged --worktree <arquivo>`), depois
+`git commit --amend --no-edit`, e por fim a mudança dele volta ao arquivo, fora do stage, a partir
+do commit de antes do `--amend` (`git restore --source=HEAD@{1} --worktree <arquivo>`). A receita
+completa está no `TROUBLESHOOTING.md`, "Commit levou um arquivo que não estava em stage".
+
+**O caminho do segredo (correção pós-review, CodeRabbit)**: o `pre-commit` rodava o gitleaks
+**antes** do `lint-staged`. Um arquivo que entra no stage pelo efeito acima escapava da varredura
+local, e o `pre-push` não varre nada. Um segredo nesse arquivo chegaria ao GitHub no push, antes
+do gitleaks do CI. Reproduzido com um token falso no formato `ghp_…`, escrito no `README.md`
+durante o hook: na ordem antiga, o gitleaks saiu com 0 e o token ficou no stage; com o gitleaks
+depois do `lint-staged`, ele achou o token e barrou o commit. Por isso o `pre-commit` passou a
+rodar `lint-staged` → gitleaks → type-check: um segredo não chega ao remoto sem passar pela
+varredura do stage final. O type-check não põe nada no stage, então pode ficar por último.
+
+Decisão: ficar na 17.7.0, com o gitleaks depois do `lint-staged`. O template passa para as duas
+coisas também (DECISIONS do template, 2026-12-12). Como conferir: ver `TROUBLESHOOTING.md`,
+"Commit levou um arquivo que não estava em stage".
+
+**Alternativas rejeitadas**:
+
+- **Continuar no `@commitlint` 20 e no `lint-staged` 16**: o motivo da trava (Node 20) não existe
+  mais, e o `lint-staged` 16 tem o mesmo defeito da #1878: devolve linhas no lugar errado sem
+  avisar.
+- **Fixar o `lint-staged` em `~17.6.3`**, que passa no caso das linhas vizinhas: troca uma falha
+  barulhenta e segura por uma corrupção silenciosa. Um hook que bloqueia o commit é melhor que um
+  hook que deixa código quebrado.
+- **Subir os pacotes sem mexer no `engines.node`**: em Node 22 abaixo de 22.22.1, o hook quebraria
+  sem dizer por quê.
+- **Voltar para a `~17.5.1`, como estava o template**: evita o arquivo a mais no commit, mas traz de
+  volta a linha no lugar errado sem aviso. O erro no commit passa por três revisões antes da
+  `main`; o erro na cópia local, por nenhuma.
+
+---
+
+## 2026-12-12 — `@sentry/vite-plugin` 5.4.1 → 11.27.0
+
+**Contexto**: o plugin 5.4.1 trazia o `glob` 13 (aviso moderado no audit), e a correção pedia a
+versão nova (ver a entrada da auditoria do Dependabot, "Fica para outra branch"). Antes de
+instalar, um alerta: o repositório antigo (`getsentry/sentry-javascript-bundler-plugins`) termina
+na 5.4.1, sem nenhuma 6 a 10, e o npm oferecia a 11.27.0. Um salto assim também é o padrão de um
+pacote comprometido, então a origem foi conferida antes de qualquer outra coisa:
+
+- publicado por `sentry-bot`, a mesma conta da 5.4.1 e do `@sentry/react`;
+- o código está em `packages/vite-plugin` do monorepo `getsentry/sentry-javascript`, com
+  `version: 11.27.0`;
+- o guia de migração do SDK explica: os bundler plugins passaram a viver no monorepo e a seguir a
+  numeração do SDK, por isso pularam da 5.4.1 para a 11.8.0;
+- assinatura do registro presente; atestação de origem (provenance) ausente, como já era na 5.4.1.
+
+**Decisão**: subir para a 11.27.0 e trocar `sourcemaps.filesToDeleteAfterUpload`, obsoleta na
+11.x (sai na 12), por `sourcemaps.delete: true`.
+
+**Por que `true` e não deixar vazio**: vazio, o plugin só apaga os mapas que ele mesmo ligou. O
+nosso `build.sourcemap: 'hidden'` liga os mapas por conta própria, então eles ficariam no `dist/`
+e iriam para produção com o código-fonte original. Conferido num build com `upload: false` (sem
+token e sem rede):
+
+| `sourcemaps`                       | mapas no `dist` | debug IDs | aviso de obsoleta |
+| ---------------------------------- | --------------- | --------- | ----------------- |
+| `delete: true`                     | 0               | 39 de 39  | não               |
+| vazio                              | 39              | 39 de 39  | não               |
+| `filesToDeleteAfterUpload` (atual) | 0               | 39 de 39  | sim               |
+
+**Mudança de comportamento a observar**: nos deploys que o plugin cria na Vercel, o ambiente
+passa a ser o `VERCEL_TARGET_ENV` (`production`) em vez de `vercel-production`. O SDK usa
+`VITE_SENTRY_ENVIRONMENT`, com `production` como padrão, então os dois devem passar a coincidir.
+
+**Resultado**: o audit cai de 5 avisos (4 moderados, 1 baixo) para 2. Sobram o `glob` via
+`@lhci/cli` e um `minimatch` baixo.
+
+**Validação que falta, antes do merge**: o upload real só roda com o token, que nunca passa pela
+sessão do Claude. Segue o plano da entrada da auditoria do Dependabot ("Validação do plugin 11"):
+build local de produção com `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` e
+`VITE_APP_VERSION=validation-<sha curto>`; conferir no log a release criada e o upload; conferir a
+release no Sentry com os arquivos e nenhum `.map` em `dist/`; apagar a release de teste.
+
+---
+
+## 2026-12-12 — `App.tsx` também fala com `auth` e `users` pelo `index.ts`
+
+**Contexto**: depois da landing, o `App.tsx` ainda importava `AUTH_ROUTES` de
+`@features/auth/data/authContent` e `GROUP_ROUTES`/`NEW_ACCOUNT_SEGMENT` de
+`@features/users/data/accountGroups`. O risco de passar pelos barrels: eles também reexportam
+`RequirePanelSession`, `useSignOut` e `useActiveAccountCounts`, e um import estático poderia
+arrastar esses módulos para o chunk principal, que todo visitante da landing baixa.
+
+**Decisão**: `AUTH_ROUTES` vem de `@features/auth` (já exportado), e `GROUP_ROUTES` e
+`NEW_ACCOUNT_SEGMENT` passam a sair do `index.ts` do `users`. As páginas com `lazy()` continuam
+com caminho interno, pelo motivo do comentário no `App.tsx`.
+
+**Conferido no build**: mesma lista de chunks e mesmos tamanhos brutos (o `index` continua com
+145,45 kB). Só o gzip de três arquivos variou 0,01 kB, ruído da ordem dos imports. O Rollup
+descarta os módulos reexportados que ninguém usa, então o barrel não pesa no chunk principal.
+
+**Regra que fica**: o barrel serve para constantes e componentes usados de forma estática; página
+com `lazy()` importa o próprio arquivo. Na dúvida, comparar os chunks antes e depois.
+
+---
+
+## 2026-12-12 — "Tentar de novo": uma cópia só do texto e da caixa de erro
+
+**Contexto**: o BACKLOG apontava o `ComplaintCounts` (início do painel) e o `RequirePanelSession`
+(portão do painel) repetindo o texto e o botão do `LoadError` de `shared/ui`. Na investigação
+apareceu uma terceira cópia, no `ServiceAreaList` (cidades atendidas).
+
+**Decisão**:
+
+- `ComplaintCounts` e `ServiceAreaList` usam o `<LoadError>`. O markup deles era cópia exata do
+  componente, até nas classes, então a tela não muda. Saem as chaves `retry`/`retrying` do
+  `panelContent` e do `serviceAreasContent`.
+- `RequirePanelSession` mantém o próprio layout e só passa a ler o texto de `UI_CONTENT`. Sai o par
+  `retry`/`retrying` do `authContent`.
+
+**Por que o portão não usa o `LoadError`**: ali a falha ocupa a página inteira e o botão é a única
+ação possível, por isso ele é primário e centralizado. A caixa vermelha com botão secundário do
+`LoadError` serve para um bloco que falhou dentro de uma página que funciona; no portão, rebaixaria
+a ação principal. O que se repetia no portão era só o texto.
+
+**Alternativa rejeitada**: dar ao `LoadError` uma variante de página inteira. Seria um parâmetro a
+mais para um único uso, sem ganho sobre o componente atual.
+
+---
+
+## 2026-12-11 — `App.tsx` fala com a landing pelo `index.ts`
+
+**Contexto**: o `landing/index.ts` existia, mas ninguém o importava: o `App.tsx` usava
+`@features/landing/pages`. O BACKLOG deixou a escolha entre apagar o arquivo ou passar o `App.tsx`
+por ele.
+
+**Decisão**: o `App.tsx` importa `HomePage`, `PrivacyPolicyPage`, `TermsOfUsePage` e
+`NotFoundPage` de `@features/landing`. Toda feature com algo usado de fora tem um `index.ts` como
+porta (`auth`, `panel`, `users`, `service-areas`, `staff-actions`); apagar o da landing a deixaria
+como exceção.
+
+**Por que não muda o code splitting**: o comentário do `App.tsx` sobre caminhos internos vale para
+páginas com `lazy()`, que precisam do caminho próprio para virar chunk separado. As páginas da
+landing são importadas direto e já iam no chunk principal. Conferido no build: mesma lista de
+chunks, com os mesmos tamanhos, antes e depois.
+
+**Alternativa rejeitada**: apagar o `index.ts`. Removeria código morto, mas abriria exceção à regra
+de imports entre features, e a próxima pessoa a usar algo da landing de fora teria de recriar a
+porta.
+
+---
+
 ## 2026-12-11 — CI do template na `main` antes do painel
 
 **Contexto**: o ruleset "Proteger branches de integração" vale para a `main` e a `feat/dashboard`
@@ -36,6 +245,662 @@ desligado até o painel chegar lá) e os hooks do Husky (locais, não afetam o m
 
 ---
 
+## 2026-12-11 — Taxas de amostragem do Sentry: 0 vale, valor fora de 0 a 1 usa o padrão com aviso
+
+**Contexto**: a auditoria do fichário achou, em `src/shared/lib/sentry.ts`, as três taxas lidas
+com `Number(env) || padrão`. Zero é _falsy_, então `VITE_SENTRY_TRACES_SAMPLE_RATE=0`, que quer
+dizer "não amostrar nada" para poupar a cota (compartilhada pela conta inteira), virava `1.0`, ou
+seja, 100% de tracing, o contrário do pedido. E um valor como `5` ou `abc` passava direto ou era
+trocado em silêncio.
+
+**Decisão**: uma função `sampleRate` lê cada taxa.
+
+- vazia ou ausente → o padrão, sem aviso: não configurar é normal;
+- de 0 a 1 → o próprio valor, inclusive 0;
+- qualquer outra coisa (`abc`, `5`, `-0.1`) → o padrão, com um `console.warn` que nomeia a
+  variável e o valor recebido.
+
+**Alternativas rejeitadas**:
+
+- Quebrar o app com o valor inválido: a taxa é lida no navegador, em runtime. O monitoramento
+  não pode derrubar o que ele monitora.
+- Limitar a 1 (tratar `5` como 100%): é um palpite; quem escreveu `5` pode ter querido 5%
+  (`0.05`).
+- Validar no build (`vite.config.ts`): pegaria o erro mais cedo, mas exigiria uma segunda leitura
+  das mesmas variáveis fora do código que as usa. Para três números, o aviso basta.
+
+---
+
+## 2026-12-11 — Auditoria de marco do fichário: porta da `panel`, títulos do drawer e legendas
+
+**Contexto**: o fichário (pastas Equipe e Gestores, drawers, filtros e histórico de ações) fechou
+uma seção do painel, e o marco pede a revisão lenta: código morto, SOLID, a11y manual e
+segurança. A varredura mecânica (cada export contra quem o importa, grep de debug, sinks de XSS)
+não achou código morto nem problema de segurança. A leitura e o passeio por teclado e pela árvore
+de acessibilidade, no build de produção, acharam cinco pontos.
+
+**Decisões**:
+
+- **A `panel` ganha um `index.ts`** com `RequireRole`, `usePanelUser` e `PanelOutletContext`.
+  Sem ele, `users` e `service-areas` importavam as pastas internas da `panel`, contra a regra de
+  imports entre features: qualquer reorganização interna quebraria as duas sem aviso. O
+  `App.tsx` continua carregando as páginas da `panel` por caminho, porque é a raiz da composição,
+  e não uma feature.
+- **`ROLE_LABELS` sai da `panel` e vai para a `auth`**, ao lado do `UserRole`. O nome de um papel
+  muda junto com o tipo: um papel novo mexe nos dois no mesmo lugar.
+- **Títulos do drawer um nível abaixo do nome**: as seções Senha, Acesso ao painel e Histórico de
+  ações são `h3`, e os dias do histórico são `h4`. O `AccountSection` nasceu quando a conta era
+  uma página inteira (nome em `h1`, seções em `h2`); no drawer, o nome desceu para `h2` e as
+  seções ficaram no mesmo nível dele. Para quem navega por títulos, elas pareciam irmãs da conta.
+  O axe não pega isso: a regra dele só vê nível pulado, e aqui não havia salto.
+- **Legenda das pastas pelo número**: "1 conta ativa", "0 contas ativas" e "2 contas ativas".
+  Antes a legenda era fixa e mostrava "1 gestores ativos". As duas pastas de contas dividem a
+  mesma regra, e "Gestores · 1 conta ativa" tira a repetição da palavra.
+- **"(você)" com um espaço de verdade**, e não só uma margem: o navegador junta texto inline sem
+  espaço, e o nome acessível era "Carla Dias(você)". A margem desceu de `ml-2` para `ml-1`, e o
+  espaço ocupa o resto: na tela, nada muda. Ver TROUBLESHOOTING (o jsdom não pegava isso).
+- **Query keys sem consumidor deixam de ser exportadas** (`STAFF_ACTIONS_QUERY_KEY`,
+  `COMPLAINT_COUNTS_QUERY_KEY`): exportar "para quando alguém precisar invalidar" é YAGNI.
+
+**Conferido e sem mudança**: ordem do Tab lógica no desktop e no celular, foco visível em todas
+as paradas, Escape devolvendo o foco a quem abriu, página de trás inerte (`<dialog>` modal), alvos
+de toque de 48px (o "Tirar cidade" tem 36px visíveis e área invisível de 48), senha temporária
+só em state, sem gravação de tela do Sentry no painel.
+
+**Alternativas rejeitadas**:
+
+- Exportar `ROLE_LABELS` pelo novo `index.ts` da `panel`: era a mudança mínima, mas deixava o
+  rótulo do papel longe do papel.
+- Passar o nível dos títulos por prop ao `ActionHistory`: ele tem um só chamador, e o nível
+  fixo vem com um comentário dizendo de onde vem.
+
+---
+
+## 2026-12-10 — Dependabot version updates mensal, ativo quando a `feat/dashboard` chegar à `main`
+
+**Contexto**: o repositório tinha só os alertas e as correções de segurança do Dependabot, como
+dizia o padrão antigo. Em 2026-12-10 o padrão mudou: todo repositório tem version updates, porque
+os projetos usam muitas bibliotecas e elas não param de mudar.
+
+O Dependabot só lê o `dependabot.yml` da branch padrão, a `main`. Ela está mais de 200 commits
+atrás da `feat/dashboard` e ainda tem o CI com os nomes antigos dos jobs. O ruleset exige os
+nomes novos, então um PR para a `main` nunca teria todos os checks verdes.
+
+**Decisão**: o `dependabot.yml` do `react-vite-template` entra na `feat/dashboard` e começa a
+valer quando ela for para a `main`. Até lá, ficam os alertas e as correções de segurança.
+
+- mensal, com minor e patch agrupados num PR por ecossistema (`npm` e `github-actions`), e cada
+  major num PR próprio, porque major pede leitura do changelog;
+- `lint-staged` abaixo da 17.6: a 17.6 põe no commit qualquer arquivo rastreado que mude durante
+  o hook. O `ignore` vale também para os PRs de segurança: uma falha corrigida só na 17.6 ou
+  depois não ganha PR automático. O alerta do Dependabot aparece em qualquer gravidade; o
+  `pnpm audit --audit-level high` do CI barra o merge só quando ela é alta ou crítica;
+- o `pr-title.yml` não roda nos PRs do Dependabot: o título do PR agrupado passa sozinho dos 72
+  caracteres, e o texto vem do Dependabot. Job pulado conta como verde no check obrigatório.
+
+**Alternativas rejeitadas**:
+
+- Desligar o ruleset da `main` por alguns minutos para entrar só o `dependabot.yml`, com
+  `target-branch: feat/dashboard`: funcionaria hoje, mas usa a saída de emergência para algo que
+  não é emergência.
+- Semanal: quatro vezes mais PRs para o mesmo resultado.
+
+---
+
+## 2026-12-10 — Alertas críticos e altos: `cross-spawn`, `react-router` e `ws`
+
+**Contexto**: o CI da `main` e da `feat/dashboard` estava vermelho no `pnpm audit --audit-level
+high`, sem nenhuma mudança de dependência: os avisos foram publicados depois do último CI verde.
+
+| Pacote         | Versão | Aviso                                    | Gravidade | Chega por               |
+| -------------- | ------ | ---------------------------------------- | --------- | ----------------------- |
+| `cross-spawn`  | 7.0.6  | GHSA-ghv9-86vm-4v8m, -m6qr, -w3gc        | crítica   | ferramentas de dev      |
+| `react-router` | 7.18.4 | GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj | alta      | `react-router-dom`      |
+| `ws`           | 8.22.0 | GHSA-37g9-w4hg-h9qr                      | alta      | `jsdom` (só nos testes) |
+
+O Dependabot não abriu PR de correção para nenhum: o `cross-spawn` e o `ws` são dependências
+indiretas, e o `react-router` chega pelo `react-router-dom`.
+
+**Decisão**:
+
+- `react-router-dom` `^7.18.7` no `package.json`, que traz o `react-router` 7.18.7. É a única
+  dependência de produção da lista, e a mudança fica dentro da 7.18.
+- `cross-spawn` 7.1.2 e `ws` 8.23.0 re-resolvidos dentro das faixas que os pacotes já pediam:
+  as entradas antigas saíram do `pnpm-lock.yaml` e o `pnpm install` escolheu a versão nova. Sem
+  `overrides`.
+
+O `pnpm audit` cai de 11 avisos (1 crítico, 5 altos) para 5 (4 moderados, 1 baixo).
+
+**Alternativas rejeitadas**:
+
+- `pnpm.overrides`: força a versão para todo pacote que usa a dependência, inclusive onde a
+  faixa pedida não alcança; aqui as faixas já aceitavam as versões corrigidas.
+
+---
+
+## 2026-11-27 — Cliente de testes do TanStack Query sem espera entre tentativas
+
+**Contexto**: o `slowTestThreshold` (2026-11-26) apontou `useIbgeCities > tries once more...` com
+~1050 ms em toda rodada, com a máquina ociosa ou ocupada. O cliente de testes
+(`src/test/queryClient.tsx`) usa `retry: false`, mas o `useIbgeCities` define `retry: 1` e tem
+prioridade. A nova tentativa acontecia depois do `retryDelay` padrão do TanStack (1 s na primeira):
+um segundo de espera real, sem nada a verificar.
+
+**Decisão**: `retryDelay: 0` no cliente de testes. A nova tentativa continua acontecendo e o teste
+segue verificando 2 chamadas. O `timeout: 3000` que o teste tinha por causa da espera saiu.
+
+| Teste                                        | antes   | depois (3 rodadas) |
+| -------------------------------------------- | ------- | ------------------ |
+| `useIbgeCities > tries once more...`         | 1051 ms | 68 a 115 ms        |
+| `ServiceAreasPage > falls back to free text` | 1451 ms | 292 a 677 ms       |
+
+Prova inversa: com `retry: false` no hook, o teste falha.
+
+**Os outros testes acima de 1 s ficam como estão.** Na mesma rodada (load average 10 em 4 núcleos)
+foram 23, quase todos de página ou formulário inteiro com `userEvent` (`TeamPage`,
+`NewAccountForm`, `AccountList`), e o tempo deles varia com a carga: na primeira medição, com a
+máquina ociosa, não apareciam. É custo de CPU, não espera. O destaque do `slowTestThreshold` é um
+sinal para investigar, não uma meta a zerar.
+
+**Alternativa rejeitada**: timers falsos (`vi.useFakeTimers`) no teste. Pede avançar o relógio
+junto com o `waitFor` e só resolveria um arquivo; o cliente de testes resolve para todo hook com
+`retry` próprio.
+
+---
+
+## 2026-11-27 — HTTPS e HTTP/2 saem do E2E: são garantia da Vercel
+
+**Contexto**: `performance-keywords.spec.ts` tinha um teste de HTTP/2 e um de HTTPS. Os dois pulavam
+quando a URL era `localhost`, e o E2E roda sempre contra o `vite preview` em `localhost`, local e no
+CI. Nunca rodaram: eram os 10 "skipped" de cada execução (2 testes × 5 projetos), cobertura que
+aparecia no relatório sem verificar nada.
+
+**Decisão**: remover os dois testes. HTTPS, HTTP/2 e HSTS são da hospedagem, não do código: o
+`vercel.json` só tem o rewrite da SPA, e nenhum commit do projeto muda o protocolo. Conferido em
+produção (`faladoria-web.vercel.app`) em 2026-11-27:
+
+```bash
+curl -sI --http2 -o /dev/null -w '%{http_version} %{http_code}\n' https://faladoria-web.vercel.app/
+# 2 200
+curl -sI -o /dev/null -w '%{http_code} -> %{redirect_url}\n' http://faladoria-web.vercel.app/
+# 308 -> https://faladoria-web.vercel.app/
+curl -sI https://faladoria-web.vercel.app/ | grep -i strict-transport
+# strict-transport-security: max-age=63072000; includeSubDomains; preload
+```
+
+**Alternativa rejeitada**: um job que espera o deploy de preview da Vercel (`deployment_status`) e
+roda esses testes contra ele. Exige um workflow novo, um segredo para passar pela proteção do
+preview e um check novo no ruleset, só para testar a plataforma a cada PR.
+
+**Quando rever**: ao configurar o domínio próprio ou trocar de hospedagem. No domínio próprio, a
+Vercel continua emitindo e renovando o certificado, mas o HTTPS passa a depender do DNS configurado
+no projeto. Rodar os três `curl` acima contra o domínio novo, sem supor que o HSTS vem igual ao do
+`vercel.app`.
+
+---
+
+## 2026-11-26 — E2E no CI: 2 workers, HTML só no chromium e tempo só no Lighthouse
+
+**Contexto**: o job de E2E levava ~36 min (2142 s no PR #92), quase todo no `pnpm run test:e2e`:
+2485 testes (~497 × 5 projetos) rodando um por vez (`workers: 1` no CI), ~0,86 s cada. Os outros
+jobs terminam em menos de 3 min.
+
+**Decisão**:
+
+- `workers: 2` no CI. A máquina do GitHub para repositório público tem 4 núcleos; com
+  `fullyParallel` desligado no CI, os dois workers dividem arquivos inteiros e os testes de cada
+  arquivo continuam em ordem.
+- `tests/seo/metadata.spec.ts` e `tests/seo/semantic-html.spec.ts` só no chromium (`testIgnore`
+  nos outros projetos): leem o HTML (meta tags, JSON-LD, títulos, landmarks) e dão o mesmo
+  resultado em qualquer navegador. São 196 execuções a menos.
+- `accessibility.spec.ts` (axe) e `performance-keywords.spec.ts` continuam nos cinco: o axe pode
+  variar entre motores, e o `performance-keywords` usa as APIs de tempo de cada motor e mede o
+  tamanho dos botões na tela (`boundingBox`).
+
+**Alternativas rejeitadas**:
+
+- `workers: 4`: toda a CPU para os testes, disputando com o `vite preview` que serve o app; mais
+  risco de teste instável. Subir só depois de medir o 2.
+- Sharding (vários jobs em paralelo): mais rápido, mas o nome do check vira "E2E (1/4)"..., quebra
+  o contrato com o ruleset e exige um job agregador.
+
+**Testes de tempo saem do E2E** (pergunta do CodeRabbit neste PR: com dois workers, um navegador
+mede tempo enquanto outro roda ao lado). Medido sem retries, 2 workers, chromium + Mobile Safari,
+`performance-keywords` + `sections`: 1 falha em 4 rodadas (374 testes cada). Qual teste falhou não
+ficou registrado (o filtro da saída descartou a mensagem). Saíram do `performance-keywords.spec.ts`
+os seis testes de tempo, cada um com dono no Lighthouse CI (3 execuções, mediana):
+
+| Teste removido                | Quem cobre                                                                                         |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| LCP < 2500 ms                 | `largest-contentful-paint` (erro). O teste nunca rodava: pula em `localhost`, e o CI é `localhost` |
+| FCP < 1800 ms                 | `first-contentful-paint`, novo, como aviso                                                         |
+| domInteractive < 3800 ms      | `speed-index` e a nota de performance                                                              |
+| carga < 30 s (em `localhost`) | nota de performance; com 30 s, nunca falhava nem protegia                                          |
+| DOMContentLoaded < 1000 ms    | `total-blocking-time`                                                                              |
+| long tasks                    | `total-blocking-time` (é a soma do bloqueio das long tasks)                                        |
+
+O CLS fica no E2E: é proporção de deslocamento, não tempo. O FCP entrou no Lighthouse como aviso,
+não erro: ele simula celular lento, e os 1800 ms vinham de um navegador sem limitação; vira erro
+depois de ver os valores reais. Resultado: 2485 → 2259 testes.
+
+**Pendências**: (1) olhar os testes marcados como "flaky" no relatório do Playwright das próximas
+execuções do CI, para achar a falha não identificada, se não era de tempo (resolvida: era o teste
+de CLS da Transparência, ver TROUBLESHOOTING 2026-11-26); (2) os testes de HTTP/2 e HTTPS também
+pulam em `localhost` e nunca rodam no CI (resolvida: saíram, ver 2026-11-27).
+
+**Raciocínio**: um teste que dá o mesmo resultado em todo navegador não prova nada a mais rodando
+cinco vezes. E tempo não se mede em teste funcional numa máquina dividida: é do Lighthouse, no
+mesmo princípio dos limites dos testes unitários (2026-11-26). Atenção: `retries: 2` no CI também
+esconde instabilidade (teste que passa na segunda tentativa conta como verde); o relatório do
+Playwright marca esses casos como "flaky".
+
+**Resultado medido** (#94):
+
+|                     | antes (#92) | depois (#94)  |
+| ------------------- | ----------- | ------------- |
+| `pnpm run test:e2e` | 2142 s      | 1647 s (−23%) |
+| job de E2E          | ~36 min     | 28 min 38 s   |
+
+A estimativa era de 15 a 20 min, contando que dois workers cortariam o tempo pela metade. Não
+cortaram: o ganho vem em boa parte dos 226 testes a menos (−9%). Hipótese, ainda não medida: com
+`fullyParallel` desligado no CI, os workers dividem arquivos inteiros, e um arquivo grande vira o
+gargalo enquanto o outro worker fica ocioso. Próximo passo: medir o tempo por arquivo no relatório
+antes de ligar o `fullyParallel` ou dividir arquivos.
+
+**Medição por arquivo** (relatório do Playwright do #95, mesma configuração do #94):
+
+- `pnpm run test:e2e` levou **1242 s**, contra 1647 s no #94. A configuração é a mesma e a diferença
+  é de 25%: as máquinas do GitHub variam bastante entre execuções, e uma amostra só não é "o
+  tempo". A estimativa de 15 a 20 min acertou nesta execução.
+- **Hipótese do gargalo refutada.** A soma das durações de todos os testes é 2373 s. Dividida por
+  2 workers, dá 1187 s, e o passo levou 1242 s: os workers ficaram ocupados 95,5% do tempo. O maior
+  arquivo (`transparency-section`, 199 s) se espalha pelos 5 projetos, ~40 s cada. Ligar o
+  `fullyParallel` não traria ganho que valha a mudança.
+- O motor do Safari pesa mais: webkit (615 s) e Mobile Safari (565 s) somam 50% do tempo.
+
+**Velocidade fica como está**, entre 21 e 28 min de `test:e2e`. A opção que sobra para baixar mais
+é dividir o E2E em jobs paralelos (sharding), e ela foi rejeitada agora: muda o nome do job, que é
+contrato do ruleset (cada nome novo exige rodar o `setup-github.mjs` de novo); repete o build e a
+instalação dos navegadores em cada máquina; e o tempo atual não atrapalha o trabalho.
+
+---
+
+## 2026-11-26 — Limites de tempo dos testes unitários
+
+**Contexto**: dois testes de formulário falharam por tempo com a máquina ocupada, sem defeito na
+aplicação (ver TROUBLESHOOTING, 2026-11-26). Valiam os padrões: 1 s para `waitFor`/`findBy` e 5 s
+por teste.
+
+**Decisão**: `asyncUtilTimeout: 3000` (`src/test/setup.ts`), `testTimeout: 10_000` e
+`slowTestThreshold: 1000` (`vitest.config.ts`).
+
+**Alternativas rejeitadas**:
+
+- Aumentar o tempo só dos dois testes (`it(..., 10_000)`): remendo pontual; o próximo teste
+  instável apareceria em outro arquivo.
+- Não mudar nada: falha falsa no pre-push e, no CI, uma nova rodada inteira (o E2E leva ~45 min).
+
+**Raciocínio**: os limites dizem quando desistir, não quanto o teste deve demorar. Desempenho é
+medido pelo Lighthouse CI e pelo web-vitals, no navegador real. O `slowTestThreshold` mantém a
+lentidão visível no relatório sem transformá-la em falha.
+
+---
+
+## 2026-11-25 — Hooks, commitlint e template de PR no padrão do react-vite-template
+
+**Contexto**: depois do CI (#91), sobravam diferenças de padrão fora dos workflows: o pre-push
+rodava a suíte inteira até num push que só apaga branches, o commitlint estava em `.cjs`, o
+template de PR tinha divergido do canônico e o VS Code não recomendava as extensões de revisão.
+
+**Decisão**: os mesmos arquivos do template.
+
+- `pre-push` pula os testes quando o push só apaga branches (`scripts/push-only-deletes.sh`, com 7
+  testes). Branch nova, push misto ou entrada estranha continuam rodando a suíte.
+- `pre-commit` com `gitleaks git --staged`, no lugar de `gitleaks protect --staged`, descontinuado
+  desde o gitleaks 8.19. Só que até a 8.19 o `git --staged` ignora o `--staged` e varre só o
+  histórico: um segredo novo passaria como "tudo limpo" (achado pelo CodeRabbit neste PR). O hook
+  exige um release 8.20 ou mais novo, com a checagem em `scripts/gitleaks-version-ok.sh`, com
+  testes, criada primeiro no template (react-vite-template #33). Sai o fallback que procurava o
+  binário em `~/.local/bin` fora do PATH: os
+  commits são feitos pelo terminal, onde `~/.local/bin` já está no PATH, e nenhum registro dizia
+  que o fallback corrigia um problema real.
+- `commitlint.config.js` (`export default`, já que o `package.json` é `"type": "module"`), com o
+  limite de 72 do #91.
+- `.github/pull_request_template.md` canônico (o do `~/.claude/CLAUDE.md`): sai o tipo `security`,
+  que o commitlint recusa (o certo é `fix(security)`), entra `chore / build / ci`, e volta a linha
+  "Migração de banco", que se marca N/A em vez de apagar.
+- `.vscode/extensions.json` recomenda CodeRabbit e SonarLint.
+
+**Alternativas rejeitadas**: manter o fallback do gitleaks "por garantia" — sem um caso real, é
+código que ninguém sabe se ainda serve.
+
+**Raciocínio**: cada diferença de padrão sem motivo registrado é uma cópia que diverge em silêncio,
+como o template de PR já tinha divergido.
+
+---
+
+## 2026-11-24 — CI no padrão do react-vite-template
+
+**Contexto**: o CI tinha dois jobs (`quality`, com Lighthouse dentro, e `e2e`), Node 22 escrito no
+YAML e actions v4. Cada repositório tinha jobs com nomes diferentes, e o `setup-github.mjs`
+precisava de uma lista de `--check` diferente para cada um.
+
+**Decisão**: o mesmo `ci.yml` do template, com os mesmos `name:` de job:
+
+```
+Lint, tipos, testes e build                  format · lint · tipos · cobertura · SonarCloud · build
+Dependências e segredos                      pnpm audit · gitleaks (binário com sha256 fixo)
+E2E (chromium, firefox, webkit)              Playwright nos cinco projetos
+Lighthouse (perf, a11y, boas práticas, SEO)  com os limites do lighthouserc.cjs deste projeto
+Título do PR (Conventional Commits)          workflow pr-title.yml
+```
+
+- Node vem do `.nvmrc` (24); actions v7; `permissions: contents: read`; `concurrency` cancela a
+  execução obsoleta; `persist-credentials: false`.
+- O job de E2E não roda `pnpm run build`: o `webServer` do `playwright.config.ts` já faz build +
+  preview, e o template, que não faz, precisa do passo. Copiar o passo faria dois builds.
+- SonarCloud: organização e chave derivadas do nome do repositório no CI; os marcadores
+  `REPLACE_WITH_...` saíram do `sonar-project.properties`. O quality gate passa a ser esperado
+  pelo próprio scanner (`sonar.qualitygate.wait=true`), sem a `sonarqube-quality-gate-action`.
+- Lighthouse: `upload.target` de `temporary-public-storage` para `filesystem`. O relatório vira
+  artefato do GitHub, em vez de ir para um servidor público com link aberto.
+- Gitleaks: binário com versão e sha256 fixos, em vez da `gitleaks-action`, que pedia
+  `pull-requests: read` para listar os commits do PR. Ele roda antes do `pnpm audit`, e o audit
+  tem `if: !cancelled()`: um alerta de dependência não pode pular a busca por segredos (achado
+  pelo CodeRabbit neste PR; corrigido primeiro no template, react-vite-template #32).
+
+**Alternativas rejeitadas**: manter os dois jobs e alinhar só as práticas (cada repositório
+continuaria com checks de nomes diferentes).
+
+**Raciocínio**: o que é do projeto (limites do Lighthouse, deploy na Vercel, a branch
+`feat/dashboard`) muda o conteúdo do job, nunca o nome. Com os mesmos nomes, os checks exigidos são
+os mesmos em todo repositório, e o CI fica mais rápido com os jobs em paralelo.
+
+**Proteção da `main`**: além do ruleset, a `main` tinha uma proteção de branch clássica, anterior a
+ele, que também exigia `quality` e `e2e`. O `setup-github.mjs` só mexe no ruleset, então a troca dos
+nomes deixaria a `main` esperando checks que não existem mais. O ruleset recebeu os seis checks
+novos (os cinco do template + `Vercel`, na branch padrão e na `feat/dashboard`) e só depois a
+proteção clássica foi removida. Ela tinha uma regra que o ruleset não tem, a branch atualizada com
+a base antes do merge (`strict`); nenhum outro repositório do padrão usa, e duas configurações para
+a mesma proteção foi o que causou o problema.
+
+**Observação**: o Lighthouse local deu performance entre 54 e 82 na mesma página, com a máquina em
+load average 12; no CI (PR #90) o mesmo código passou. Performance local não é medida confiável.
+
+---
+
+## 2026-11-22 — Revisão do PR de integração do fichário (#89)
+
+**Contexto**: o CodeRabbit revisou a `feat/dashboard-layout` inteira ao entrar na `feat/dashboard`
+e achou sete pontos que as revisões por branch não tinham visto. As correções vieram numa branch
+própria (`fix/dashboard-layout-review`).
+
+**Decisão**:
+
+- **A pasta continua aberta com um drawer por cima.** O `end` (casamento exato de endereço) valia
+  para as três pastas, e com `/dashboard/equipe/usr_ana` nenhuma aparecia aberta. Agora só
+  Reclamações usa `end`, porque o endereço dela, `/dashboard`, é a raiz de todas as outras.
+- **As senhas temporárias ficam numa fila.** Uma criação podia terminar com outra senha ainda na
+  tela, e a segunda apagava a primeira, que nunca mais apareceria. Cada senha aparece na sua vez.
+- **A criação só fecha o drawer que a começou.** As duas pastas de contas são rotas com `key` no
+  `<Route>`, mas a `key` não chega ao elemento desenhado: o React reaproveita a mesma instância de
+  `TeamRoute`, e o drawer de conta nova continua montado ao trocar de pasta. Uma criação iniciada na
+  Equipe, terminada com o drawer de Gestores aberto, voltava um passo e reabria o da Equipe. Cada
+  troca de pasta começa um formulário novo, com um número próprio (que também serve de `key`), e a
+  criação só fecha o drawer se o formulário aberto ainda for o dela. A primeira versão comparava a
+  pasta, e falhava numa ida e volta (Equipe → Gestores → Equipe): achado na segunda rodada (#90).
+  Na terceira rodada (#90), as duas guardas (`isOpen` e o formulário aberto) passaram a ser
+  atualizadas em `useLayoutEffect`. O `useEffect` roda depois da pintura, e numa navegação (uma
+  transition) o React não tem pressa: uma resposta de rede que chegasse nessa brecha leria o drawer
+  ou o formulário que acabou de sair da tela. Não há teste para isso: o `act()` dos testes roda o
+  commit e os efeitos juntos, a brecha não existe ali, e a prova inversa (voltar ao `useEffect`)
+  passa em todos. O que garante é o contrato do React: efeito de layout roda dentro do commit.
+- **O redirecionamento de pasta leva os filtros.** Um link colado com filtros, de uma conta que
+  mudou de pasta, chega à pasta certa com a mesma busca; o filtro ignora sozinho um lugar que não
+  exista lá.
+- **Última página vazia: o foco vai para "Não há ações mais antigas."** Quando o total é múltiplo
+  de 20, a última página pode vir sem nenhuma ação, e o botão some sem uma linha nova para receber
+  o foco.
+- **O foco do "carregar mais" só é resgatado, nunca puxado** (segunda rodada, #90). Se a pessoa foi
+  para outro controle enquanto a página carregava, o foco fica lá. A pergunta "o foco se perdeu?"
+  (no `<body>` ou ainda no botão que disparou a carga) virou `isFocusLost`, em `shared/utils`,
+  usada também pelo `useRecoveryFocus`: uma regra, um lugar.
+- **As teclas das abas num `switch`**, numa função pura fora do componente, em vez de uma busca num
+  objeto literal.
+- **O teste "sem número quando falha" espera as consultas terminarem**, e não o nome da pasta, que
+  é o mesmo enquanto carrega.
+
+**Alternativas rejeitadas**:
+
+- **Bloquear uma nova conta enquanto a senha anterior não foi anotada**: a janela da senha já é
+  modal; o caso só existe quando a criação termina depois de o drawer fechar, e a fila resolve sem
+  mudar o fluxo.
+- **Remontar a pasta a cada troca (`key` no elemento)**: resolveria a criação, mas perderia o estado
+  da lista (filtros digitados, a fila de senhas) ao trocar de pasta.
+
+---
+
+## 2026-11-22 — Histórico de ações na aba Acesso, numa feature própria
+
+**Contexto**: quinta branch do fichário (`feat/dashboard-layout-access-log`). A aba Acesso do drawer
+da conta mostrava senha e desativação, mas não o que a pessoa faz no painel. O backend já registra
+toda ação de quem está logado (`GET /api/staff-actions`, só admin), paginado por cursor, filtrável
+por pessoa (`actorId`) ou por alvo (`targetId`), mas não por tipo de ação.
+
+**Decisão** (produto, aprovada pela Leidejane):
+
+- **O histórico mostra o que a pessoa fez** (`?actorId=`): entradas, saídas, troca de senha, o que
+  ela fez nos casos, e as tentativas recusadas de entrar na conta dela (o backend registra o login
+  recusado sob a conta tentada). Responde "essa pessoa usa o painel? alguém tentou entrar na conta
+  dela?". Mostrar só entradas e saídas não dá: sem filtro por tipo na API, o filtro no navegador
+  sobre páginas de 20 deixaria páginas vazias (o mesmo problema do F269).
+- **Agrupado por dia, no horário de Brasília**: "Hoje", "Ontem", "19 de novembro de 2026", com a
+  hora em cada linha. Auditoria precisa da hora exata; tempo relativo ("há 2 horas") foi
+  rejeitado por isso.
+- **Selos em palavra e cor**: "Recusada" no login recusado, "Não concluída" em outra recusa da API,
+  "Sem permissão" no 403 (que também registra leituras barradas: "Tentou abrir uma área do
+  painel").
+- **Contas e cidades com nome; casos genéricos.** A API manda só o id do alvo. O drawer entrega um
+  dicionário `id → nome` com as contas e as cidades atendidas, ativas **e removidas** (remover uma
+  cidade é das ações mais sensíveis, e é justamente quando o nome some da lista ativa). Caso fica
+  "Assumiu um caso": a tela não tem nome de caso para dar. Ação que o painel ainda não conhece vira
+  "Fez uma ação no painel", nunca a rota crua.
+- **"Carregar ações mais antigas"**, não rolagem infinita: o fim da página continua alcançável, e o
+  teclado controla quando carregar. Na última página o botão some; o foco vai para a primeira ação
+  carregada, num efeito depois da renderização (a Promise do `fetchNextPage` resolve antes de a
+  tela mostrar a página).
+- **Feature própria, `features/staff-actions`**, porque é outro domínio da API e vai reaparecer no
+  histórico do caso (F275). Ela não importa `users`: quem a usa entrega o dicionário de nomes
+  (inversão de dependência). `users` importa `staff-actions`, e o contrário criaria um ciclo.
+- **`LoadError` foi para `shared/ui`**, com "Tentar de novo" em `UI_CONTENT`: duas features passaram
+  a usá-lo (critério de divisão do projeto).
+- **O histórico é buscado ao abrir o drawer**, mesmo se a admin só olhar Dados: as abas ficam
+  montadas (decisão do drawer). Um pedido pequeno por conta aberta, e a aba já abre pronta.
+
+**Correções pós-review (CodeRabbit, #88)**:
+
+- **O estado vazio também é alvo de foco.** Depois de "Tentar de novo", se o histórico viesse vazio,
+  o botão sumia sem um lugar para o foco ir, e ele caía no `<body>`. A mensagem "Nenhuma ação
+  registrada ainda." agora fica numa `div` com `tabIndex={-1}`, ligada ao `useRecoveryFocus`, como a
+  lista.
+- **A linha que recebe o foco depois de "carregar mais" mostra o contorno**, uma exceção à regra de
+  2026-11-21 ("tabindex -1 sem contorno"), decidida pela Leidejane. O título do drawer e o conteúdo
+  depois de "Tentar de novo" são começos óbvios. A linha nova fica no meio de uma lista longa, e o
+  contorno é a única pista de onde o próximo Tab sai (WCAG 2.4.7). Usa `focus-visible`, com o
+  contorno por fora da linha: aparece para quem chegou pelo teclado, não para quem clicou.
+
+**Alternativas rejeitadas**:
+
+- **O que fizeram na conta (`?targetId=`)**: responde "quem mexeu nesta conta?", mas não mostra se
+  a pessoa usa o painel. Pode virar uma segunda lista depois, se fizer falta.
+- **As duas listas na aba**: a aba Acesso ficaria longa no celular, com dois "Carregar mais".
+- **Nomes sempre genéricos**: a admin não saberia qual conta ou cidade foi alterada.
+- **Buscar o histórico só quando a aba Acesso abre**: economiza um pedido, mas a aba abriria com o
+  carregamento, e exigiria montar a aba sob demanda, ao contrário das outras.
+
+---
+
+## 2026-11-21 — Filtros da lista de contas: Estado → Cidade → Busca, na URL
+
+**Contexto**: quarta branch do fichário (`feat/dashboard-layout-filters`). As pastas Equipe e
+Gestores listavam todas as contas, sem como achar "quem atende Varginha?" ou a conta de um e-mail.
+`GET /api/users` devolve todas as contas numa resposta só, sem paginação. Ela aceita `?role=` e
+`?city=&state=` (sempre juntos), mas não filtra só por estado nem busca por texto. (Corrigido em
+2026-11-22: a primeira versão desta entrada dizia que a API não filtrava nada.)
+
+**Decisão** (produto, aprovada pela Leidejane):
+
+- **O filtro roda no navegador.** Com dezenas de contas, a lista responde na hora, sem nenhum
+  pedido a mais, sobre a lista que a pasta já carregou. O filtro da API não cobre a regra: não tem
+  estado sozinho nem busca, e deixa as admins de fora de uma cidade (elas não têm cidades
+  marcadas). E nem seria mais leve: o backend (`ListUsersInteractor`) carrega todas as contas e
+  filtra na memória do servidor.
+- **Os filtros ficam na URL** (`?estado=MG&cidade=Varginha&busca=ana`), como em Cidades atendidas
+  (`?situacao=removidas`). Recarregar e compartilhar mantêm o filtro. Os links do drawer (conta e
+  conta nova) levam a query junto, e fechar o drawer volta para a mesma lista filtrada.
+- **Cada mudança substitui a entrada do histórico.** Voltar sai da lista, em vez de desfazer o
+  filtro letra por letra.
+- **A busca tem estado próprio, copiado para a URL.** O React Router 7 aplica as mudanças de
+  endereço como _transitions_ (`startTransition`), e um campo de texto controlado por uma
+  transition pode perder letras. Estado e Cidade são selects: leem direto da URL. Quando a URL
+  muda por outro caminho (o cartão da pasta, Voltar), a busca segue a URL, ajustada durante a
+  renderização (ver "Correções pós-review").
+- **As opções vêm das contas da pasta**: toda escolha devolve pelo menos uma conta. Um estado ou
+  uma cidade da URL que nenhuma conta tem (link antigo, digitação) é ignorado.
+- **A admin aparece em qualquer cidade.** O filtro responde "quem atende essa cidade?", e a admin
+  atende todas (`assignedCities: []` quer dizer todas, não nenhuma).
+- **A busca olha nome e e-mail**, sem diferenciar maiúsculas nem acentos (`normalizeForSearch`).
+- **Cidade fica desligada até escolher o estado**, com a dica "Escolha o estado primeiro." ligada
+  por `aria-describedby`. Trocar de estado zera a cidade.
+- **"Mostrando 2 de 4 contas" numa região de status sempre montada** (fora do layout sem filtro):
+  uma região que aparece junto com o texto costuma não ser anunciada. "Limpar filtros" devolve o
+  foco ao Estado, porque o botão some junto com os filtros.
+- **Sem filtros quando a admin está sozinha na pasta**: não há o que filtrar.
+- **Uma conta criada fora do filtro não aparece na lista**, mas o aviso "A conta de X foi criada"
+  confirma. Os filtros foram escolha da admin, e limpá-los sozinho mudaria a lista sem ela pedir.
+
+**Correções pós-review (CodeRabbit, #86)**:
+
+- **A busca segue a URL quando ela muda de fora.** O estado local só lia a URL ao montar: clicar no
+  cartão da pasta com filtros ativos zerava Estado e Cidade, mas a lista continuava filtrada pelo
+  texto antigo. O hook guarda o último valor visto da URL e, quando ele muda, compara com o texto
+  digitado sem os espaços das pontas: se for diferente, a mudança não veio da digitação, e o campo
+  segue a URL. O ajuste é feito durante a renderização (o padrão do React para "estado que
+  acompanha uma prop"), não num `useEffect`, que mostraria antes uma lista filtrada pelo texto
+  velho.
+- **Cada escrita parte da última URL escrita, não dos params da renderização** (achado pelo e2e
+  no Firefox, durante essa correção). `setSearchParams(atual => …)` recebe os params da última
+  renderização, e não enfileira como o `setState(prev => …)`: escolher o Estado e digitar logo
+  em seguida apagava o Estado. O hook guarda a última URL escrita num ref, que cada renderização
+  nova (inclusive uma mudança de fora) atualiza num efeito.
+
+**Alternativas rejeitadas**:
+
+- **Filtros só em memória**: recarregar, compartilhar ou voltar do drawer zerariam o filtro.
+- **Usar `?city=&state=` da API**: um pedido a cada escolha, para um resultado que a lista já
+  tem; e a cidade deixaria as admins de fora. Estado sozinho e busca continuariam no navegador.
+- **Opções de todas as cidades atendidas**: mostraria cidades sem nenhuma conta (resultado vazio)
+  e pediria mais uma consulta.
+- **A admin só aparece com a cidade marcada na conta**: esconderia quem de fato atende a cidade.
+- **Esconder os filtros atrás de um botão "Filtrar" no celular**: um toque a mais sem ganho com
+  poucas contas por pasta. Volta à mesa quando as listas crescerem.
+- **`useTransitions={false}` no roteador**: resolveria o campo de texto, mas mudaria todas as
+  navegações do site por causa de um campo.
+
+---
+
+## 2026-11-21 — Drawer da conta e da conta nova, com endereço por pasta
+
+**Contexto**: terceira branch do fichário (`feat/dashboard-layout-drawer`). A conta abria numa
+página própria (`/dashboard/equipe/:userId`, com trilha de navegação), e "Nova conta" abria um
+formulário embaixo do título da lista. O protótipo aprovado pede que tudo abra num drawer, com
+abas. Quatro escolhas de produto foram feitas pela Leidejane antes do layout: um endereço por
+pasta, painel lateral, papel restrito pela pasta e "Nova conta" também no drawer.
+
+**Decisão**:
+
+- **O drawer é uma rota filha da lista.** `/dashboard/equipe/:userId`, `/dashboard/equipe/nova`
+  e os mesmos em `/dashboard/gestores`. A `TeamPage` tem um `<Outlet>`, e o drawer é desenhado por
+  cima dela. Recarregar mantém o drawer, Voltar fecha, e o link pode ser compartilhado. O segmento
+  `nova` é estático, então o React Router o prefere a `:userId`.
+- **Uma conta aberta na pasta errada muda de endereço** (`<Navigate replace>`): um link antigo de
+  gestor em `/equipe` vai para `/gestores`, e trocar o papel de alguém no drawer leva o drawer
+  junto para a outra pasta.
+- **Fechar volta um passo quando a lista abriu o drawer, e substitui o endereço quando não.** O
+  link da lista passa `state: { fromList: true }`. Sem isso, fechar com `navigate(-1)` um drawer
+  aberto por link colado tiraria a pessoa do site, e fechar com `navigate(lista)` deixaria o
+  drawer de volta no Voltar.
+- **`<dialog>` nativo com `showModal()`**: o navegador deixa a página de trás inerte, prende o Tab
+  e trata o Escape. O Tab passa pelos controles do próprio navegador (barra de endereço) ao dar a
+  volta, mas nunca chega à lista. Os diálogos de senha e de confirmação abrem por cima, na ordem do
+  _top layer_.
+- **Ao abrir, o foco vai para o título**, não para o ✕: o conteúdo é longo e é anunciado pelo nome
+  (padrão de diálogo do WAI-ARIA). Na conta nova, o formulário toma o foco para o campo Nome: o
+  drawer abre num `useLayoutEffect`, antes dos efeitos dos filhos.
+- **A barra de rolagem da página some com um diálogo modal aberto** (`html:has(dialog:modal)` com
+  `overflow: hidden`, no `index.css`, para todos os modais). Achado no e2e: no WebKit com barra de
+  rolagem fixa, a barra da página continuava atrás do drawer e ele ficava 10px mais estreito
+  (380px num celular de 390). A roda do mouse não era o problema: nos três motores, ela já não
+  rolava a página por trás de um modal nativo (testado sem a regra).
+- **Clicar fora não fecha.** Um clique sem querer na área escura apagaria o que foi digitado. Fecha
+  pelo ✕, pelo Escape, pelo "Cancelar" e pelo Voltar.
+- **Abas Dados / Acesso**, no padrão de abas do WAI-ARIA (setas, Home/End, um só tab na ordem do
+  Tab). O painel escondido continua montado (`hidden`), para o formulário de Dados não perder o que
+  foi digitado quando a pessoa olha Acesso.
+- **O papel vem da pasta.** Equipe oferece só assistente e administração; Gestores cria sempre
+  gestão de saúde, mostrada como texto (`FixedRole`, a mesma peça do "você não pode trocar o
+  próprio papel"). A conta nova sempre aparece na lista onde foi criada. Editar continua
+  oferecendo todos os papéis: promover alguém de uma pasta para outra é uma decisão válida.
+- **A senha temporária fica na lista, não no drawer.** A conta é criada, o drawer fecha e a lista
+  mostra a senha uma vez. Ela passa por uma função do contexto da pasta (`onAccountCreated`), nunca
+  pelo `state` da navegação, que fica guardado no histórico do navegador.
+- **`Drawer` e `Tabs` em `shared/ui`**, com uma feature só usando: são peças de interface sem
+  domínio, como o `ConfirmDialog`, e o drawer da reclamação (Resumo / Conversa / Tratar) já está
+  decidido no protótipo.
+- **O contorno de foco global não vale para `tabindex="-1"`.** A regra `*:focus-visible` do
+  `index.css` fica fora de qualquer `@layer` e por isso vence o `focus:outline-none` do Tailwind,
+  que fica numa camada (ver TROUBLESHOOTING). Elementos com `tabindex="-1"` recebem foco por código,
+  para o leitor de tela anunciar onde a pessoa chegou (o título do drawer, o conteúdo depois de
+  "Tentar de novo"), e não são controles. Exceção: a linha do histórico depois de "carregar mais"
+  (ver 2026-11-22, histórico).
+
+**Correções pós-review (CodeRabbit, #85)**:
+
+- **O redirecionamento de pasta acontece num efeito, com o drawer ainda desenhado.** Devolver
+  `<Navigate>` no render tirava o drawer da tela por um instante, e a outra pasta montava um
+  formulário novo: a mensagem "salvo" e o aviso de casos fora do alcance se perdiam quando a
+  admin trocava o papel de alguém. Com a árvore no lugar, o React reaproveita o formulário e o
+  aviso vai junto, já numa região de status existente (que o leitor de tela anuncia).
+- **A conta nova usa `mutateAsync`.** Os callbacks passados ao `mutate()` não rodam se o
+  formulário sair da tela, e o drawer pode ser fechado enquanto a conta é criada: a conta existiria
+  sem a senha temporária ter sido mostrada. A senha chega à lista mesmo com o drawer já fechado; o
+  drawer só fecha se ainda estiver aberto (senão voltaria um passo a mais no histórico). Só se perde
+  se a admin sair das pastas de contas (para o Início ou Cidades) antes da resposta, e aí "Gerar
+  nova senha" resolve. Trocar entre Equipe e Gestores não perde: as duas pastas compartilham a
+  mesma instância (corrigido em 2026-11-22; ver a revisão do #89).
+- **O título da pasta volta à aba quando o drawer fecha.** O `useDocumentMeta` não restaura nada
+  ao desmontar, e o efeito da lista não rodava de novo. A lista põe o título num componente
+  (`FolderTitle`) montado só quando não há drawer. Por isso cada drawer dá o próprio título:
+  o da conta ("Ana Souza · Equipe") e o da conta nova ("Nova conta · Gestores"), ambos com
+  `noindex`. Antes, o drawer da conta nova herdava o da pasta; tirar essa herança deixava
+  `/nova` aberto direto com o título de index.html (achado na segunda rodada do review).
+- **O formulário da conta nova tem `key={group}`.** Não achei um caminho de navegação que leve de
+  uma pasta à outra com o drawer aberto (a página atrás fica inerte), mas, se acontecer, o
+  formulário recomeça com o papel da pasta nova em vez de guardar o da anterior.
+
+**Alternativas rejeitadas**:
+
+- **Só `/equipe/:id` para todas as contas**: a URL diria "equipe" enquanto a tela mostra Gestores.
+- **Modal centralizado**: cobre a lista inteira e fica apertado para um formulário longo com abas.
+- **Drawer só em memória** (já rejeitado no protótipo): recarregar e Voltar não funcionariam.
+- **Sugerir o papel, mas deixar trocar**: uma conta de gestor criada na Equipe sumiria da lista
+  onde foi criada.
+- **Senha temporária no `state` da navegação**: ficaria no histórico do navegador.
+- **Prender o Tab também fora da página** (com um `useFocusTrap` além do `<dialog>`): o navegador
+  já impede o Tab de chegar à lista, e tirar a barra de endereço de quem usa só teclado é pior.
+
+---
+
 ## 2026-11-19 — CodeRabbit: `.coderabbit.yaml` revisa PRs para qualquer branch
 
 **Contexto**: o CodeRabbit pulou o #79 ("Review skipped: auto reviews are disabled on base/target
@@ -51,9 +916,15 @@ gera como base. A linha `$schema` liga a validação e o autocompletar no editor
 no `coderabbit config validate`.
 
 **De onde o arquivo é lido (achado do CodeRabbit no #81)**: com a _Configuration source_ padrão
-(`Auto`), o CodeRabbit lê o `.coderabbit.yaml` da branch de origem do PR, não da `main`
-([docs](https://docs.coderabbit.ai/configuration/branch.md)). Um PR cuja branch não tem o arquivo
-segue sem revisão para destinos fora da `main`. Fica no `Auto`: o arquivo chega às guarda-chuvas
+(`Auto`), o CodeRabbit lê o `.coderabbit.yaml` da branch de origem do PR, não da `main`, quando o
+PR é de uma branch do próprio repositório e de autora confiável (no GitHub: dona, colaboradora ou
+quem tem permissão de escrita) ([docs](https://docs.coderabbit.ai/configuration/branch.md)). Um PR
+cuja branch não tem o arquivo segue sem revisão para destinos fora da `main`. PRs de fork e de
+autores não confiáveis leem do commit base, ou seja, da branch de destino: se ela ainda não tem o
+arquivo, a revisão é pulada mesmo que o fork o tenha adicionado; se ela já tem, o PR é revisado
+com a configuração dela, e o arquivo do fork, ausente ou alterado, é ignorado. É segurança: um
+estranho não escolhe como o repositório é revisado. Como o repositório é público, isso vale para contribuições
+externas que apontem para uma guarda-chuva antes de ela ser sincronizada. Fica no `Auto`: o arquivo chega às guarda-chuvas
 pelas sincronizações com a `main`, que já acontecem por dependências e CI, e as branches do painel
 nascem delas. A opção _Default branch_ (ler sempre da `main`) foi rejeitada pelo mesmo motivo da
 interface web: seria uma regra fora do repositório. Até a sincronização, um PR afetado pode pedir
@@ -144,6 +1015,158 @@ Os previews continuam sem release, como decidido em 2026-11-05.
 
 ---
 
+## 2026-11-12 — Pastas da admin: Reclamações, Equipe e Gestores como rotas
+
+**Contexto**: segunda branch do fichário (`feat/dashboard-layout-folders`). A admin passa a ver
+três pastas no topo das páginas de trabalho. A lista de contas, que juntava equipe e gestores, é
+dividida em duas.
+
+**Decisão** (aprovada pela Leidejane):
+
+- **Cada pasta é uma rota**: Reclamações em `/dashboard`, Equipe em `/dashboard/equipe` e Gestores
+  em `/dashboard/gestores` (nova). Pela mesma razão do drawer com URL: recarregar mantém a pasta,
+  Voltar funciona, e o link de cada uma pode ser compartilhado. As pastas são links num `<nav>`
+  ("Pastas do painel"), com `aria-current="page"` na aberta.
+- **Rota-layout `PanelFoldersLayout`**: a rota pai desenha as pastas, e o `<Outlet>` desenha a
+  página. Nenhuma página sabe que as pastas existem. Ela repassa o contexto do `<Outlet>`, porque
+  as páginas leem a pessoa logada dele. A conta (`/dashboard/equipe/:userId`) e as Configurações
+  ficam fora dela: são detalhe e cadastro, não pastas.
+- **Só a admin vê as pastas.** Assistente e gestor veem a página de reclamações sozinha, e **não
+  disparam `GET /api/users`**, que a API recusa para eles (403). O teste confere as requisições.
+- **Números que pedem ação**: Reclamações mostra as em aberto. Equipe e Gestores mostram as contas
+  **ativas**: desativadas e quem ainda não entrou ficam na lista, mas fora do número.
+- **Sem requisição a mais**: as contagens das contas saem de `useActiveAccountCounts`, um `select`
+  sobre a mesma query da lista. As das reclamações reaproveitam a query da página inicial. Mesma
+  chave, mesmo cache.
+- **Quem é Equipe e quem é Gestor mora em `users`** (`data/accountGroups.ts`: `GROUP_ROLES`,
+  `GROUP_ROUTES`, `groupOf`). Equipe = administração e assistentes; Gestores = gestores. O painel
+  lê as contagens pelo `index.ts` de `users`, criado agora como a API pública da feature.
+- **Uma página, dois grupos**: `TeamPage` e `AccountList` recebem o `group`. Título, introdução e
+  texto de lista vazia vêm de `USERS_CONTENT.groups`. "Vazia" passou a ser "ninguém além de você",
+  regra que serve aos dois grupos: na Equipe a admin sempre aparece; em Gestores, nunca.
+- **A trilha da conta volta à pasta certa**: um gestor mostra "Gestores › Bruno Lima".
+- **"Equipe" saiu do menu lateral**: as pastas substituem o item. "Início" fica apagado em Equipe
+  e em Gestores, porque a pasta aberta já mostra onde a pessoa está.
+- **No celular, uma pasta por linha**: nome à esquerda, número à direita, 56px de altura. As três
+  lado a lado (o layout aprovado primeiro) não cabiam: "Reclamações" precisa de 101px, e a pasta
+  tinha 90px numa tela de 390px e 67px numa de 320px. O defeito só apareceu medindo o texto
+  (`scrollWidth` maior que `clientWidth`), e foi mostrado antes de o layout mudar. O e2e confere,
+  em 320 e 390px, uma pasta por linha e nenhum texto estourando. Do `sm` em diante, ficam lado a lado.
+- **Cores**: roxo da marca (Reclamações), `teal-700` (Equipe) e `amber-700` (Gestores), com texto
+  branco na pasta aberta, todos com contraste de 5,0:1 ou mais. As classes são escritas por
+  inteiro numa tabela, porque o Tailwind só gera as classes que encontra literalmente no código.
+
+- **Imports pela API pública do `auth`**: `panel` e `users` passaram a importar de `@features/auth`
+  (`AUTH_ROUTES`, `useSignOut`, `RequirePanelSession`, `SessionUser`, `UserRole`), nunca das
+  pastas internas. `App.tsx` e `main.tsx` continuam apontando para os arquivos: são a raiz de
+  composição, já conhecem todas as features, e importar o barril ali poderia levar código do
+  painel ao pacote inicial do site público. Os fixtures de teste também ficam como estão.
+
+**Alternativas rejeitadas**:
+
+- **Pastas como botões que trocam o conteúdo**: recarregar voltaria à primeira pasta, e Voltar
+  sairia do painel.
+- **Criar já o componente de abas em pasta**: sem nenhum uso nesta branch, seria código morto. Ele
+  nasce no drawer (branch 3), com o primeiro consumidor. A ordem das branches mudou por isso:
+  pastas → drawer → filtros → histórico de acesso.
+- **Cada página desenhar as pastas**: repetiria o mesmo bloco em três lugares.
+- **No celular, lado a lado só com o número, ou numa faixa com rolagem lateral**: a primeira ainda
+  estourava em 320px, a menos que a fonte caísse abaixo de 16px; na segunda, a terceira pasta
+  ficaria escondida para quem não desliza.
+
+---
+
+## 2026-11-12 — Casca do painel: sidebar escura, grupo Configurações e pílula da pessoa
+
+**Contexto**: primeira branch do fichário (`feat/dashboard-layout-shell`). Troca só a moldura:
+sidebar, cabeçalho e menu do celular. O conteúdo das páginas continua como estava.
+
+**Decisão**:
+
+- **Sidebar no roxo da marca (`purple-deep`)**, arredondada e solta do canto. Ela leva o logo, o
+  menu e "Sair" no rodapé. O protótipo usava um azul-marinho, mas o logo tem letras quase brancas e
+  foi desenhado para o roxo. Fundo da página: o token novo `panel-canvas` (`#e9edf5`), para os
+  cartões brancos se destacarem.
+- **Um `PanelSidebar` para os dois lugares**: a sidebar do desktop e o menu do celular usam o mesmo
+  componente. Um item novo de menu entra num lugar só. No menu do celular o logo fica escondido,
+  porque a barra de cima já mostra um.
+- **Grupo "Configurações"**: cada item de `PANEL_NAV_ITEMS` tem um `group` (`main` | `settings`), e
+  `navItemsFor(role, group)` filtra pelos dois. O rótulo dá nome à lista por `aria-labelledby`. O
+  grupo some quando o papel não tem nenhum item nele (assistente e gestor).
+- **Id do rótulo com `useId`**: o menu é desenhado duas vezes. Com um id fixo, as duas listas
+  apontariam para o rótulo da primeira cópia. O nome lido continuaria certo, mas o HTML ficaria
+  inválido. A prova inversa mostrou que o teste antigo não pegava isso, e o teste passou a exigir
+  que cada lista aponte para um rótulo único, dentro da própria cópia.
+- **Um só `<header>` (banner)**: no celular, é a barra escura com ☰, logo e iniciais. No desktop,
+  é só a pílula da pessoa no canto direito, numa linha própria, acima do título da página. Assim
+  ela não disputa espaço com botões como "Nova conta".
+- **Iniciais (`initialsOf`) com `aria-hidden`**: o leitor de tela lê o nome completo, ao lado.
+- **Tamanhos**: os itens de menu têm 40px e 14px a partir de `lg`, onde se usa mouse. No celular,
+  continuam com 48px e 16px. Ajuste da Leidejane na branch das pastas: os textos pequenos da casca
+  (nome e papel na pílula e no menu, rótulo "Configurações") também passaram a ter 16px no celular
+  (`text-base`) e só diminuem a partir de `lg`, seguindo a regra de 16px mínimos no celular.
+
+**Alternativas rejeitadas**:
+
+- **Pílula na linha do título** (como no protótipo): economiza uns 60px, mas cada página precisaria
+  reservar espaço para ela ao lado dos próprios botões.
+- **Deixar as páginas delicadas nesta mesma branch**: misturaria moldura e conteúdo num PR só. Cada
+  tela ganha a escala nova na branch dela.
+
+---
+
+## 2026-11-12 — Painel em fichário: protótipo aprovado e divisão em branches
+
+**Contexto**: o painel cresceu tela por tela (início, equipe, conta, cidades), cada uma com o seu
+desenho. Antes de construir Reclamações, a Leidejane propôs reorganizar tudo como um fichário. O
+protótipo foi feito e iterado no Claude (artifact "Fichário"), com referências visuais do
+Pinterest, até ser aprovado.
+
+**Decisão** (produto, aprovada pela Leidejane):
+
+- **A admin trabalha em três pastas**: Reclamações, Equipe e Gestores, cada uma com a sua
+  contagem e a sua cor. Assistente e gestor não têm as pastas: veem direto as reclamações das suas
+  cidades.
+- **Cada situação é uma aba em forma de pasta** ("Em aberto", "Em andamento"...). Só as
+  novidades levam a bolinha vermelha com o número. Estar em "Em aberto" já diz que é preciso agir.
+- **Filtros dentro do painel da aba**: Estado → Cidade (desligada até escolher o estado) → Pessoa
+  → Busca. A lista é uma tabela que vira cartões no celular.
+- **Tudo abre num drawer, com uma tarefa por aba**:
+  - Reclamação: Resumo / Conversa / Tratar (1. classificar, 2. atualizar a situação) / Histórico
+    (só admin).
+  - O gestor não vê a conversa do WhatsApp: o Resumo dele mostra só o que a equipe enviou.
+  - Pessoa: Dados / Acesso.
+- **O drawer tem endereço**: `/dashboard/equipe/:userId` abre a lista com o drawer por cima.
+  Recarregar mantém o drawer aberto, Voltar fecha, e o link pode ser compartilhado.
+- **Configurações num grupo próprio no menu**: Cidades atendidas, e depois Classificações e
+  Locais de ocorrência (por cidade), cadastrados pela admin.
+- **Visual delicado**: texto de 14px e controles de 38 a 40px no desktop. No celular, 16px e 48px
+  (zoom do iOS e alvo de toque, WCAG 2.2).
+
+**Ordem das branches** (guarda-chuva `feat/dashboard-layout`, a partir de `feat/dashboard`):
+
+1. `feat/dashboard-layout-shell`: a casca.
+2. `feat/dashboard-layout-folders`: as três pastas da admin, como rotas.
+3. `feat/dashboard-layout-drawer`: o drawer da pessoa com URL e as abas em pasta (Dados / Acesso).
+   Reaproveita `AccountDetailsForm`, `PasswordSection` e `AccessSection`.
+4. `feat/dashboard-layout-filters`: Estado → Cidade → Busca na lista.
+5. `feat/dashboard-layout-access-log`: o histórico na aba Acesso (`GET /api/staff-actions`).
+
+(Ordem revista em 2026-11-12, na entrada "Pastas da admin".)
+
+Reclamações vem depois, noutra guarda-chuva, porque depende do backend: filtro por cidade (F269),
+assistente mudando a situação (F273), cadastros de classificação e local (F271, F272), editar a
+classificação (F270), registro do que mudou (F275) e novidades do gestor (F274). Os itens estão no
+`docs/flows/FINDINGS.md` do faladoria-backend.
+
+**Alternativas rejeitadas**:
+
+- **Terminar o painel no desenho antigo e mudar depois**: cada tela nova seria refeita.
+- **Drawer só em memória**: recarregar fecharia o drawer, Voltar sairia da tela, e o link da conta
+  (`/dashboard/equipe/:userId`), que já existe, deixaria de funcionar.
+
+---
+
 ## 2026-11-06 — Upload de source maps só no build da Vercel
 
 **Contexto**: havia dois caminhos para enviar source maps ao Sentry: o plugin do Sentry no build
@@ -190,6 +1213,315 @@ do Dependabot), com a release chamada literalmente `$VERCEL_GIT_COMMIT_SHA`. A v
 
 ---
 
+## 2026-10-31 — Equipe: nova senha, desativar e reativar na página da conta
+
+**Contexto**: a página da conta (`/dashboard/equipe/:userId`) ganha as ações que faltavam.
+`POST /api/users/:id/reset-password` gera uma senha temporária nova, que só vem nessa resposta, e
+encerra as sessões abertas da pessoa. `POST /api/users/:id/deactivate` encerra as sessões e bloqueia
+o login; os casos em andamento **continuam com a pessoa**. `.../reactivate` devolve o acesso com a
+mesma senha. A API recusa desativar a própria conta, mas **aceita** gerar senha para a própria conta
+e para uma conta desativada.
+
+**Decisão** (regras e UX aprovadas pela Leidejane):
+
+- **Duas seções novas**, "Senha" e "Acesso ao painel", abaixo de "Dados da conta", cada uma um
+  `<section>` com título (`AccountSection`).
+- **Gerar nova senha pede confirmação** ("A senha atual deixa de valer, e as sessões abertas da
+  pessoa são encerradas na hora."). Depois, o mesmo `TemporaryPasswordDialog` da criação, com o
+  título "Nova senha gerada": mostrada uma vez, só no estado da tela, descartada ao fechar.
+- **Conta desativada não recebe senha nova**: "Reative a conta para gerar uma nova senha." A API
+  aceitaria, mas a senha não serviria, porque o login continua recusado.
+- **Na própria conta, nada de gerar senha nem desativar**: gerar derrubaria a própria sessão, e a
+  API recusa desativar. A seção Senha leva a "Trocar a minha senha" (`/dashboard/trocar-senha`).
+  Para isso, `features/auth/index.ts` passou a exportar `AUTH_ROUTES` (regra de imports entre
+  features).
+- **Só desativar pede confirmação**, e ela diz quantos casos em andamento continuam com a pessoa.
+  Reativar só devolve o acesso e pode ser desfeito: é direto, com anúncio.
+- **Senha temporária vencida**: a seção Senha avisa por que gerar outra.
+- **Texto do diálogo da senha**: "cria a própria senha no primeiro acesso" virou "ao entrar". O
+  texto antigo não valia para uma senha refeita, e o novo serve aos dois casos.
+- **"Já estava desativada / ativa"** (outra admin agiu antes): a lista é buscada de novo também no
+  erro, e a mensagem diz que a página foi atualizada.
+- **`NO_ACTIVE_ADMIN_LEFT` ao desativar** tem texto próprio: a conta continua ativa, **mas as
+  sessões dela caíram**. O texto genérico ("Nada foi alterado") seria falso aqui.
+- **Foco sem código extra**:
+  - as confirmações começam em "Cancelar" (`ConfirmDialog`);
+  - ao fechar, o foco volta a quem abriu o diálogo;
+  - "Desativar" e "Reativar" são o mesmo `<Button>` nos dois lados de um `? :`. O React reaproveita
+    o elemento e só troca o texto, então o foco fica nele. A prova inversa mostrou que um
+    `returnFocusRef` e um efeito de foco que eu tinha escrito não mudavam nada. Foram removidos como
+    código morto, e o e2e confere o foco nos navegadores reais.
+- **Peças**: `storeSavedUser` (a conta salva entra na lista na hora, e a lista é buscada de novo),
+  usada pela edição e pelo acesso. No `userErrorMessage`, uma tabela de textos fixos por `code`
+  substituiu o `switch`, que tinha passado do limite de complexidade.
+
+**Alternativas rejeitadas**:
+
+- **Gerar senha sem confirmar**: um clique por engano tira alguém do painel no meio do trabalho.
+- **Confirmar também o reativar**: um passo a mais numa ação de baixo risco e reversível.
+- **Botão de confirmar não vermelho para nova senha**: exigiria uma variante nova no `ConfirmDialog`
+  compartilhado. O vermelho cabe, porque a ação derruba as sessões da pessoa.
+
+---
+
+## 2026-10-30 — Equipe: editar uma conta numa página própria
+
+**Contexto**: a administração precisa corrigir uma conta: o nome, o papel e as cidades. A API
+(`POST /api/users/:id/update`) recebe só o que muda e **substitui** a lista de cidades. Ela recusa
+o e-mail (é o login), recusa que alguém troque o próprio papel (`CANNOT_CHANGE_OWN_ROLE`) e
+responde `complaintsOutOfReach`: quantos casos em andamento continuam com a pessoa sem que o novo
+papel e as novas cidades permitam tratá-los. A mudança é salva mesmo assim. Não há rota para ler
+uma conta só.
+
+**Decisão** (regra de negócio e UX aprovadas pela Leidejane):
+
+- **Regra: uma conta que vira administração perde as cidades.** A tela envia
+  `{ role: 'admin', assignedCities: [] }`. A administração vê todas as cidades: as cidades
+  guardadas não teriam efeito e poderiam voltar desatualizadas se o papel mudasse de novo (com uma
+  cidade que deixou de ser atendida, a API recusaria salvar). **O aviso vem antes de salvar**: ao
+  marcar Administração, o campo de cidades dá lugar a "Ao salvar, Varginha/MG, Lavras/MG saem desta
+  conta". Questão aberta em 2026-10-28 no BACKLOG.md e fechada aqui.
+- **Uma página por conta** (`/dashboard/equipe/:userId`), aberta pelo "Editar" de cada linha da
+  lista ("Editar a conta de Ana Souza" para o leitor de tela). A conta tem endereço próprio, o
+  Voltar do navegador funciona, e a página tem espaço para "nova senha" e "desativar" no próximo PR
+  sem mudar a lista.
+- **A conta vem da lista** (`useUser` = a consulta da lista com `select`). Aberta a partir da lista,
+  aparece na hora, e a lista é buscada de novo ao mesmo tempo.
+- **Só vai para a API o que a pessoa mudou, medido contra a conta como o formulário começou**, não
+  contra a cópia mais nova. Comparar com a mais nova faria o valor antigo de um campo que outra
+  admin acabou de mudar parecer uma mudança, e salvar desfaria a dela (_lost update_). Uma cópia
+  mais nova só substitui o formulário enquanto nada foi digitado. Nada mudou: "Nada foi
+  alterado.", sem chamada.
+- **E-mail como texto, com o motivo** ("O e-mail é o login e não pode ser trocado. Para corrigir,
+  desative esta conta e crie outra."), não um campo desligado.
+- **Na própria conta, o papel aparece como texto, com o motivo**, em vez de rádios desligados: um
+  controle desligado parece quebrado; o texto explica.
+- **Cidade que deixou de ser atendida** continua como etiqueta, marcada "(deixou de ser atendida)"
+  em âmbar, e removível: sem tirá-la, a API recusa salvar. O aviso "sem cidades atendidas" só
+  aparece quando a conta também não tem cidade, senão ele esconderia as etiquetas.
+- **Casos fora do alcance**: depois de salvar, um `StatusMessage` com `tone='warning'`, sempre na
+  página, para ser anunciado.
+- **Peças divididas entre criar e editar**: `accountFields` (nome, papel, cidades e a regra "pelo
+  menos uma cidade, menos para admin"), `fieldOfApiError` (o campo de cada `code`) e `LoadError`
+  (erro com "Tentar de novo", da lista e da página).
+- **Alvo de toque de 48px** nos links de texto da página (trilha "Equipe" e "Voltar para a
+  equipe"), com `::after`, como no × das etiquetas.
+
+**Alternativas rejeitadas**:
+
+- **Guardar as cidades de quem vira admin**: dado sem efeito, que volta desatualizado.
+- **Editar dentro da lista** (disclosure no cartão): quebra o alinhamento das colunas no desktop e
+  alonga a lista no celular.
+- **Diálogo modal**: apertado no celular, e a busca de cidade dentro do modal complica foco e
+  rolagem.
+- **Enviar todos os campos sempre**: a API aceitaria, mas reenviar o nome antigo também desfaria a
+  mudança de outra admin.
+
+---
+
+## 2026-10-28 — Equipe: lista de contas, criação e senha temporária mostrada uma vez
+
+**Contexto**: a tela `/dashboard/equipe` (só `admin`) lista as contas do painel e cria contas
+novas. A API (`POST /api/users`) devolve uma senha temporária **só nessa resposta**: ela não guarda
+cópia legível, a senha vale 24 horas e a pessoa troca no primeiro acesso. O papel decide o que a
+pessoa vê: assistente e gestão só veem as reclamações das cidades da conta. A tela foi dividida
+em dois PRs: este (lista + criar) e o próximo (editar, nova senha, desativar/reativar).
+
+**Decisão** (UX aprovada pela Leidejane):
+
+- **Papel em cartões de rádio, com o que cada um permite**, não num `<select>`: a diferença entre
+  os papéis precisa estar à vista antes da escolha, não escondida numa lista fechada.
+- **Cidades por busca + etiquetas**: a busca só oferece as cidades atendidas (a API recusa outras
+  com `ASSIGNED_CITY_NOT_SERVED`); cada escolha vira uma etiqueta com × ("Tirar Varginha/MG"), e a
+  busca esvazia para a próxima. Cidade já escolhida aparece marcada ("já escolhida") e não pode
+  ser escolhida de novo. Tirar uma etiqueta devolve o foco à busca, não ao `<body>`.
+- **Assistente e gestão precisam de pelo menos uma cidade**, embora a API aceite zero: sem cidade
+  a pessoa entra e não vê nada. **Administração não escolhe cidade** (vê todas): o campo some, e o
+  formulário envia `assignedCities: []` mesmo se cidades tinham sido escolhidas antes de trocar o
+  papel.
+- **Sem cidades atendidas ainda**: em vez de uma busca vazia, um aviso com link para
+  `/dashboard/cidades`.
+- **A senha aparece num diálogo modal que só fecha em "Já anotei a senha"**: Escape e clique fora
+  não fecham (`onCancel` com `preventDefault`), porque perder a senha obrigaria a gerar outra. Ela
+  aparece em fonte monoespaçada e espaçada (vai ser ditada ou digitada), com "Copiar senha" e o
+  resultado da cópia numa região `role="status"`; se o navegador recusar, a mensagem diz como
+  copiar à mão. O foco começa em "Copiar senha" e, ao fechar, volta para "Nova conta".
+- **A senha vive só no estado do fluxo** (`useNewAccountFlow`) e é descartada ao fechar o diálogo:
+  nada de cache do TanStack Query, `localStorage` ou log.
+- **"Nova conta" é um disclosure** (`aria-expanded` + `aria-controls`): o mesmo botão abre e fecha
+  o formulário e continua visível. Ao cancelar, o foco volta a ele.
+- **Erros da API no campo certo**: e-mail repetido (`USER_EMAIL_ALREADY_EXISTS`) vai para o campo
+  de e-mail, e cidade que deixou de ser atendida (`ASSIGNED_CITY_NOT_SERVED`, com a lista em
+  `details.cities`) vai para as cidades, os dois com foco. O resto vai para o alerta acima do
+  formulário.
+- **Lista: cartão no celular, colunas a partir de `lg`**. Cada valor tem seu rótulo (`<dt>`),
+  visível no celular e só para leitores de tela no desktop, onde há um cabeçalho visual
+  (`aria-hidden`). As colunas usam `grid-cols-subgrid`, e não `display: contents`, que em alguns
+  navegadores tira a `<dl>` da árvore de acessibilidade. A situação é um selo com cor **e** texto
+  (WCAG 1.4.1). A conta logada aparece com "(você)".
+
+**Alternativas rejeitadas**:
+
+- **`<select multiple>` ou lista de checkboxes para as cidades**: o primeiro é ruim de usar no
+  celular e pelo teclado; o segundo vira uma parede de opções quando há muitas cidades.
+- **Senha num aviso na página** (sem diálogo): some com qualquer clique ou navegação.
+- **Página separada para criar conta**: o formulário é curto, e voltar para a lista depois da
+  senha seria um passo a mais.
+- **Mandar a senha por e-mail pelo painel**: depende do backend, e a senha ficaria em mais um lugar.
+
+**Testes**: unitários do esquema (nome no limite da API, e-mail vazio × inválido, cidade por papel,
+erros juntos), do mapa de erros, do serviço, dos hooks (recarga de `['users']` só quando cria,
+fluxo da senha), dos componentes (lista com rótulos e "Tentar de novo" com foco, etiquetas,
+formulário com erros da API no campo, diálogo que ignora Escape e devolve o foco) e da página com
+uma API falsa com estado (`src/test/fakeUsersApi.ts`). E2E em `tests/panel/team.spec.ts` nos 5
+projetos: axe na lista, com erros e busca aberta, e no diálogo; criar conta só pelo teclado; Escape
+não fecha o diálogo e o foco fica preso nele; menu só para a administração; colunas no desktop,
+cartões sem rolagem lateral no celular; alvo de toque de 48px no ×.
+
+---
+
+## 2026-10-28 — Peças compartilhadas da equipe: API pública por feature, `StatusMessage`, `clearOnChoose`
+
+**Contexto**: a tela de equipe precisou das cidades atendidas (da feature `service-areas`), da
+mesma mensagem de resultado que a tela de cidades já tinha e de um `Combobox` que escolhe várias
+opções seguidas.
+
+**Decisão**:
+
+- **Uma feature usa outra só pelo `index.ts` dela**: `features/service-areas/index.ts` exporta
+  `useServiceAreas` e o tipo `ServiceArea`, e `users` importa de `@features/service-areas`. As
+  pastas internas continuam livres para mudar; o `index.ts` é o contrato. O hook continua em
+  `service-areas`, e não em `shared/`, porque é a fonte dos dados dessa feature, que segue dona da
+  consulta e do cache.
+- **`StatusMessage` foi para `shared/ui`**: era o `Announcement` local da tela de cidades. Com duas
+  telas usando, vale o critério do projeto. A região `role="status"` fica sempre na página, vazia
+  e `sr-only` até haver mensagem: uma região que aparece junto com o texto muitas vezes não é lida.
+- **`Combobox` ganhou `clearOnChoose`**: depois de cada escolha o campo esvazia, para escolher
+  várias seguidas. Nesse modo o pai guarda as escolhas em outro lugar (as etiquetas) e passa
+  `value=''`.
+- **Alvo de toque maior que o desenho**: o × da etiqueta é desenhado com 36px para caber na
+  etiqueta, e um `::after` com `-inset-1.5` leva a área de toque a 48px (regra do projeto), sem
+  mudar o visual aprovado.
+
+**Alternativas rejeitadas**:
+
+- **Importar `@features/service-areas/hooks/useServiceAreas` direto**: funciona, mas prende a
+  equipe à estrutura interna da outra feature.
+- **Mover `useServiceAreas` para `shared/`**: tiraria da feature a consulta que ela mesma invalida
+  ao adicionar ou remover cidades.
+- **Aumentar o × para 48px desenhados**: a etiqueta ficaria mais alta que o texto pede.
+
+---
+
+## 2026-10-27 — Cidades atendidas: lista do IBGE, repetidas bloqueadas e aviso das contas antes de remover
+
+**Contexto**: a tela `/dashboard/cidades` (só `admin`) mantém a lista de cidades em que a
+Faladoria atua. O bot do WhatsApp aceita reclamações só dessas cidades, e gestores e assistentes
+só podem receber cidades dela. O backend só tira espaços e compara sem maiúsculas e acentos: não
+confere se a cidade existe.
+
+**Decisão** (UX aprovada pela Leidejane):
+
+- **Cidade escolhida da lista oficial do IBGE**, depois do estado. Um erro de digitação
+  ("Varginah") seria gravado sem aviso, e quem é de Varginha teria a reclamação recusada pelo bot.
+  A API de localidades é pública, sem chave, responde com `Access-Control-Allow-Origin: *` e manda
+  guardar por 30 dias; Minas Gerais (853 cidades) chega com 19 KB comprimidos. Uma consulta por
+  estado na visita (`staleTime: Infinity`). O endereço fica em `VITE_IBGE_API_URL`, como toda URL
+  do projeto. A chamada usa `fetch` direto, não o `apiRequest`: é outro serviço, sem o nosso cookie
+  nem o nosso formato de erro.
+- **IBGE fora do ar: texto livre**, com a regra de grafia escrita no campo. Uma tentativa a mais e,
+  se falhar, o formulário segue, em vez de travar a administração.
+- **Cidade já atendida aparece marcada ("já atendida") e não pode ser escolhida** (prevenção de
+  erro, heurística 5 de Nielsen), comparando como a API compara. Na correção de uma cidade, a
+  própria cidade não conta como repetida. A API continua sendo a garantia: se outra pessoa
+  adicionar a mesma cidade nesse meio tempo, o `409` aparece no campo.
+- **Remover pede confirmação e diz quantas contas atendem a cidade**
+  (`GET /api/users?city=&state=`): remover não mexe nas contas, que continuam com uma cidade que o
+  bot não atende mais. O diálogo começa em "Cancelar".
+- **Depois de adicionar, o estado continua escolhido** e o foco volta à cidade: as cidades costumam
+  entrar em grupo, da mesma região.
+- **"Corrigir" é na própria linha**, com "Corrigindo Varginha/MG" em cima; ao salvar ou cancelar,
+  o foco volta ao botão "Corrigir".
+- **Ativas e removidas são dois endereços** (`?situacao=removidas`), não abas: o "voltar" do
+  navegador e o link compartilhado funcionam; `aria-current` marca a lista mostrada.
+- **Depois de remover ou reativar**, a linha some da lista mostrada, e o foco iria para o
+  `<body>`: ele vai para o título "Lista de cidades", e a mensagem aparece numa região
+  `role="status"`, sempre presente na página.
+- **Conflito ou cidade que mudou** (`SERVICE_AREA_CONCURRENT_CHANGE`, `…_NOT_FOUND`,
+  `…_ALREADY_REMOVED`, `…_NOT_REMOVED`): a mensagem explica, e as listas são recarregadas.
+
+**Alternativas rejeitadas**:
+
+- **Texto livre**: menos código e nenhuma dependência, mas a grafia errada só apareceria quando o
+  bot recusasse alguém.
+- **Lista de cidades embutida no código** (5.570 nomes): 100 KB a mais no painel e uma lista para
+  manter quando surgir município novo.
+- **Mostrar o erro de repetida só depois de enviar**: deixa a pessoa errar para depois corrigir.
+- **Abas ARIA (`role="tablist"`) em vez de links**: o estado ficaria só na memória da tela.
+
+**Testes**: unitários dos serviços (rotas, corpo, IBGE sem cookie, falha), do mapa de erros, do
+dia em horário de Brasília, do esquema, dos hooks (recarga das duas listas depois de mudar e
+depois de conflito, nenhuma consulta sem estado, uma tentativa a mais no IBGE) e da página inteira
+com uma API falsa com estado (adicionar, já atendida, trocar de estado, IBGE fora, corrigir,
+remover com aviso e foco, falha no diálogo, reativar). E2E em `tests/panel/service-areas.spec.ts`
+nos 5 projetos: axe com a lista, com a busca aberta e com o diálogo; tudo pelo teclado; foco preso
+no diálogo e devolvido no Escape; menu só para a administração; botões empilhados e lista dentro da
+tela no celular.
+
+---
+
+## 2026-10-27 — Kit do painel: `Combobox`, `SelectField` e `ConfirmDialog` em `shared/ui`
+
+**Contexto**: a tela de cidades precisou de uma busca com lista, de um seletor e de uma
+confirmação. A tela de equipe vai precisar dos três (escolher cidades da conta, desativar conta).
+
+**Decisão**:
+
+- **`Combobox`**: padrão WAI-ARIA 1.2 (campo `role="combobox"` + `listbox`). O foco fica no campo;
+  as setas movem o destaque (`aria-activedescendant`), Enter escolhe sem enviar o formulário,
+  Escape fecha. A lista abre ao digitar, clicar ou apertar ↓, não ao receber o foco (senão abriria
+  sozinha depois de cada cidade adicionada). Busca sem acento e sem maiúscula, primeiro o que começa
+  com o texto; mostra até 50 e pede para continuar digitando; a quantidade encontrada é anunciada
+  numa região `status`. Sair do campo com o nome exato digitado conta como escolher. Aceita opções
+  desabilitadas com o motivo ao lado: o componente não sabe o que é cidade; a regra fica na feature
+  (aberto/fechado). A lógica fica em `useCombobox`, a ordenação em `rankMatches`.
+- **`SelectField`**: `<select>` nativo. No celular abre o seletor do sistema, e teclado e leitor de
+  tela funcionam sem código nosso.
+- **`ConfirmDialog`**: `<dialog>` nativo com `showModal()`, que prende o foco, deixa a página atrás
+  inerte e fecha no Escape, sem script nosso para isso (`useModalDialog` só liga o estado do React
+  ao elemento). Fecha só em "Cancelar" e Escape: um clique fora não descarta uma decisão
+  destrutiva no meio. Devolve o foco a quem abriu, ou a `returnFocusRef` quando quem abriu some.
+- **`Button` ganhou a variante `danger`**, e `FieldMessages` passou a ser a dica e o erro de todo
+  campo (`TextField`, `SelectField`, `Combobox`), com `joinIds` para o `aria-describedby`.
+
+**Alternativas rejeitadas**:
+
+- **`<input list>` com `<datalist>`**: suporte desigual entre navegadores e leitores de tela, e sem
+  como marcar uma opção como indisponível.
+- **Biblioteca de componentes (Headless UI, Radix)**: uma dependência para três peças; as regras
+  acima ficariam espalhadas entre a biblioteca e o projeto.
+- **Diálogo feito à mão com `useFocusTrap`**: mais código para reproduzir o que o navegador já faz.
+
+**Exceção de lint, com motivo**: na lista do `Combobox`, `jsx-a11y/click-events-have-key-events`
+está desligada numa linha. O teclado fica no campo (o padrão ARIA), e a regra não enxerga isso.
+
+---
+
+## 2026-10-27 — Painel: guarda por papel e `Suspense` no layout
+
+**Decisão**:
+
+- **`RequireRole`** esconde uma página dos papéis que não a usam. O menu já não mostra o item;
+  a guarda cobre o endereço digitado, com "Acesso restrito" num `<h1>` e o link de volta ao
+  início. É orientação, não segurança: a API responde `403` de qualquer jeito. A guarda vai no
+  mesmo pedaço `lazy` da página (`ServiceAreasRoute`): importada no `App.tsx`, levaria código do
+  painel para o pacote que todo visitante do site baixa.
+- **`Suspense` em volta do `<Outlet>`**: com o único `Suspense` no topo do app, ao trocar de página
+  do painel tudo virava uma tela branca enquanto o código da página carregava. Agora o cabeçalho e
+  o menu ficam, e só o conteúdo mostra "Carregando a página…".
+
+---
+
 ## 2026-10-27 — `.d.ts` do `tsconfig.node.json` gravados fora do código (`declarationDir`)
 
 **Contexto**: issue #59. Num clone novo, `pnpm build` seguido de `pnpm lint` falhava num arquivo
@@ -207,6 +1539,260 @@ esconder.
   e cada helper novo importado pelo `playwright.config.ts` pediria outra regra no `.gitignore`.
 - **Tirar o `composite` e usar `noEmit`**: o `tsc -b` e as referências entre os tsconfigs
   dependem do projeto composite (ver o `TS6310` neste arquivo); mudança maior, sem ganho aqui.
+
+---
+
+## 2026-10-26 — Layout do painel: menu lateral, página inicial por papel e nada que não exista
+
+**Contexto**: depois do login, `/dashboard` precisava de uma moldura (cabeçalho, menu, conteúdo) e
+de uma página inicial. Ainda não existe nenhuma outra página do painel.
+
+**Decisão** (layout aprovado pela Leidejane):
+
+- **Menu lateral fixo no desktop; no celular, um diálogo modal aberto pelo ☰** (o mesmo padrão
+  do menu do site público, com `useSidebar`: foco preso dentro, Escape e a camada escura fecham,
+  e o foco volta ao ☰). O conteúdo fica centralizado e limitado a `max-w-6xl`: em tela muito larga
+  ele não estica de borda a borda.
+- **O menu só lista páginas que existem** (`PANEL_NAV_ITEMS`, hoje só "Início"). Cada página nova
+  entra na lista na mesma branch em que é criada, com os papéis que podem vê-la
+  (`navItemsFor(role)`). Um item que leva a uma página em construção ensina a pessoa a não
+  confiar no menu.
+- **O papel aparece em português, pelo que a pessoa faz**: `admin` → "Administração",
+  `assistant` → "Assistente", `manager` → "Gestão de saúde" (`ROLE_LABELS`).
+- **A página inicial mostra o que a API devolve para o papel** (`GET /api/complaints/counts`). A
+  equipe vê "O que precisa de você" (aguardando moderação, não lidas, comigo, sem responsável) e o
+  total por status; o gestor vê só os quatro status publicados. A tela decide pelo formato da
+  resposta (`isTeamCounts`), não pelo papel: quem decide o que cada um pode ver é o backend.
+- **Sem cidade atribuída, sem chamada à API**: assistente ou gestor sem cidade veem um aviso que
+  explica o motivo e quem resolve. Mostrar "0" em tudo diria "não há reclamações", que é falso.
+  A administração vê "todas as cidades".
+- **Carregamento e erro na região dos números**, não na página inteira: esqueleto anunciado num
+  `<output>`, e no erro um botão "Tentar de novo" que mantém o foco enquanto tenta
+  (`useRecoveryFocus`).
+- **O SkipLink do site inteiro foi corrigido**: usava `focus:bg-primary focus:text-secondary`,
+  cores que não existem no tema. O link aparecia com fundo transparente ao receber o foco. Agora
+  usa `focus:bg-purple-dark focus:text-white` (ver TROUBLESHOOTING).
+
+**Alternativas rejeitadas**:
+
+- **Menu com todos os itens futuros, desabilitados ou com "em breve"**: promete o que não existe
+  e polui a navegação de quem usa leitor de tela.
+- **Página inicial igual para todos, escondendo cartões pelo papel no front**: duplicaria uma
+  regra de permissão que já é do backend.
+- **Gaveta do celular sem `aria-modal` e sem foco preso**: o Tab sairia para a página escondida
+  atrás da camada escura.
+
+**Testes**: unitários do menu (itens por papel, `aria-current`, diálogo, foco, Escape, fechar ao
+escolher), da página inicial (primeiro nome, cidades, administração, sem cidade sem chamada, sem
+indexação), das contagens (equipe, gestor, carregando, erro com foco) e do botão de sair (sai
+mesmo com a API falhando). E2E em `tests/panel/panel-shell.spec.ts` nos 5 projetos: axe na
+página da equipe e do gestor, foco preso no menu, menu lateral só no desktop, conteúdo
+centralizado em 2560px e a cor do SkipLink com foco, no painel e no site público.
+
+---
+
+## 2026-10-26 — Guarda de rota do painel: declarativa, com retorno seguro e reação à sessão perdida
+
+**Contexto**: todas as páginas do painel exigem sessão, e quem tem senha temporária precisa
+trocá-la antes de qualquer outra coisa. Depois do login, a pessoa deve voltar para onde tentou ir.
+E a sessão pode acabar no meio do uso (expirou, a administradora desativou a conta).
+
+**Decisão**:
+
+- **Uma guarda só, declarativa** (`RequirePanelSession`, em `features/auth`). A ordem é a regra:
+  erro ao checar → aviso com "Tentar de novo"; checando → "Carregando o painel…"; sem sessão →
+  `<Navigate>` para o login, guardando `pathname + search` em `state.from`; senha temporária →
+  troca de senha; senão, a página. Recebe `render(user)`: o layout recebe a pessoa já garantida, e
+  as páginas a leem com `usePanelUser()` (contexto do `<Outlet>`), sem checar `null` de novo.
+- **O redirecionamento depois do login também é declarativo**, na `AuthPage`: com sessão no modo
+  login, ela renderiza `<Navigate>` para a troca de senha ou para o endereço guardado. Antes, o
+  `LoginCard` navegava no `onSuccess` da mutação, e corria com a atualização da sessão. Agora há
+  um único lugar que decide, a partir do estado, e quem já está logado e abre `/dashboard/entrar`
+  também é levado ao painel.
+- **O retorno só aceita endereço do painel** (`returnPathFrom`): `from` precisa passar em
+  `isPanelPath` e não pode ser o próprio login ou a troca de senha. Qualquer outra coisa vai para
+  `/dashboard`. Assim, um `state` montado por outra página não vira redirecionamento aberto
+  (OWASP: Unvalidated Redirects) nem um laço de login.
+- **Sessão perdida no meio do uso, pela inversão de dependência**: o `createQueryClient`
+  (`shared/lib`) recebe `onSessionLost` e o chama quando uma consulta ou mutação falha com
+  `UNAUTHENTICATED` ou `MUST_CHANGE_PASSWORD`. Quem passa a função é o `main.tsx`, que invalida
+  a sessão; a guarda, ao reler a sessão vazia, leva ao login. `shared` não conhece `auth`, e a
+  regra fica num lugar só, em vez de um `if (401)` em cada tela.
+- **A guarda não usa `disabled` no botão de tentar de novo**, e sim `aria-disabled`: um botão
+  `disabled` perde o foco, e quem usa teclado ficaria no `<body>`.
+
+**Alternativas rejeitadas**:
+
+- **`loader` do React Router (modo dados)**: o projeto usa o modo declarativo, e a sessão já é
+  uma consulta do TanStack Query. Dois caches para a mesma informação.
+- **Checar a sessão dentro de cada página**: a primeira página esquecida fica aberta.
+- **Redirecionar no `onError` de cada consulta**: espalha a regra e acopla cada feature ao login.
+- **Aceitar qualquer `from`**: abre redirecionamento para fora do painel.
+
+**Testes**: `returnPathFrom` (painel, login, troca, site público, endereço externo, sem
+`state`), `isSessionLost` e `onSessionLost` em consulta e mutação, a guarda em cada estado
+(com foco no "Tentar de novo"), a `AuthPage` (logado vai ao painel, troca voluntária continua
+aberta, volta ao endereço guardado). E2E: sem sessão → login → de volta ao painel; senha
+temporária → troca; logado em `/dashboard/entrar` → painel; `401` nas contagens → login.
+
+---
+
+## 2026-10-26 — `useRecoveryFocus` vai para `shared/hooks`
+
+**Contexto**: o hook que resgata o foco quando o botão "Tentar de novo" some nasceu no quadro de
+transparência (`features/landing/hooks`). A guarda do painel e as contagens precisam dele também.
+
+**Decisão**: mover para `shared/hooks/useRecoveryFocus.ts` com `git mv` (o histórico do arquivo
+continua), junto com o teste. É o critério de divisão do projeto: duas features usam, vai para
+`shared`.
+
+**Alternativa rejeitada**: o painel importar de `features/landing`, que cria dependência entre
+features: uma mudança no quadro público poderia quebrar o painel.
+
+---
+
+## 2026-10-26 — Configuração padrão do GitHub aplicada pelo `setup-github.mjs`
+
+**Contexto**: o PR #61 foi mesclado na branch errada, e as branches mescladas ficavam no remoto.
+O padrão da conta (ruleset, apagar branch após o merge, Dependabot, secret scanning) estava só em
+parte aplicado.
+
+**Decisão**: rodar o `scripts/setup-github.mjs` do `react-vite-template` com
+`--check quality --check e2e --check Vercel`. Resultado conferido pela API:
+
+- **Ruleset "Proteger branches de integração"** na branch padrão e na `feat/dashboard`: sem push
+  direto, sem apagar, sem reescrever histórico; merge só por PR e só por "merge commit"; os checks
+  `quality`, `e2e` e `Vercel` obrigatórios.
+- **`delete_branch_on_merge`**: a branch some do remoto depois do merge.
+- **Secret scanning com bloqueio no push** e **Dependabot security updates** ligados.
+
+A proteção antiga da `main` (2026-09-15, com `enforce_admins`) continua ligada junto com o
+ruleset; as duas valem ao mesmo tempo, e a mais restrita prevalece. O `e2e`, que era
+`continue-on-error`, agora é exigido: a suíte foi saneada desde então.
+
+**Consequência**: os PRs das sub-branches do painel apontam para `feat/dashboard`, que agora
+também só recebe código por PR. Job de CI novo ou renomeado exige rodar o script de novo, senão o
+merge trava esperando um check que não existe.
+
+---
+
+## 2026-10-25 — Painel: tema claro, endereços em português, uma feature por domínio e formulários com React Hook Form + Zod
+
+**Contexto**: começo do painel (`/dashboard`), usado por horas pela equipe e pelos gestores de
+saúde, com muitos formulários.
+
+**Decisão** (da Leidejane):
+
+- **Tema claro, com o roxo da marca** nos botões e destaques. A landing continua roxo-escuro.
+  Leitura longa e formulário cansam menos sobre fundo claro, e o contraste WCAG é mais fácil de
+  garantir. Separa "site público" de "ferramenta de trabalho".
+- **Endereços em português** (`/dashboard/entrar`, `/dashboard/trocar-senha`), como o resto do
+  site. A raiz fica em `PANEL_ROUTES` (`shared/data/routes.ts`), e cada feature deriva as suas.
+- **Uma feature por domínio da API** (`auth`, depois `complaints`, `users`, `service-areas`,
+  `notifications`), em vez de uma pasta `dashboard` com tudo: uma tela de usuários não depende de
+  nada de reclamações.
+- **React Hook Form + Zod**: a validação fica declarada num esquema, e os limites que vêm da API
+  (senha de 8 a 128 caracteres) têm uma fonte só (`features/auth/data/passwordRules.ts`), usada
+  pelo esquema e pelo texto de ajuda do campo.
+
+**Alternativas rejeitadas**:
+
+- **Painel escuro, igual à landing**: continuidade visual, ao custo de leitura e contraste.
+- **Formulários controlados à mão**: a lógica de erro e de envio se repetiria em cada tela.
+- **Uma feature `dashboard`**: tenderia a virar o "arquivo gigante" em forma de pasta.
+
+---
+
+## 2026-10-25 — Login e troca de senha: uma página, um cartão que troca de lado
+
+**Contexto**: a referência visual da Leidejane (pin "Responsive Animated Login and Signup Page",
+canal Soodacode) tem um cartão branco sobre uma faixa roxa, com "Sign up" do outro lado; ao
+clicar, o cartão desliza. Ela pediu a opção "Trocar a senha" no login, com essa animação.
+
+**Decisão**:
+
+- **Adaptação da referência**: "Sign Up" virou "Trocar a senha" (não há cadastro aberto, por
+  decisão do backend); o link "Forgot your password?" virou um texto dizendo que a administradora
+  gera uma senha nova (não há "esqueci minha senha", e um link prometeria esse autosserviço); os
+  campos têm rótulo visível, não só placeholder (WCAG 3.3.2). O logo, de letras quase brancas,
+  fica sempre sobre o roxo.
+- **Uma página para os dois endereços** (`AuthPage` com `mode`). Mesmo tipo de componente nas
+  duas rotas: o React mantém o cartão montado, e a troca de lado é uma transição de CSS. Cada lado
+  tem o seu endereço: o "voltar" do navegador e o link direto funcionam.
+- **Trocar a senha sem estar logada**: a API só troca a senha de quem tem sessão
+  (`POST /api/auth/change-password`). Sem sessão, o formulário pede e-mail e senha atual, entra e
+  troca em seguida (`useChangePassword`). É "trocar a senha que eu sei", não "esqueci a senha".
+  Depois do login com senha temporária, o mesmo lado aparece sem o e-mail, com "Crie a sua
+  senha", "Sair" e sem o "Entrar" na faixa. A troca pede `revokeOtherSessions`: a senha antiga
+  pode ter sido vista por outra pessoa.
+- **Acessibilidade da troca de lado**: o foco vai para o título do formulário novo (o botão
+  clicado fica na metade escondida); a metade escondida da faixa é `inert` (fora do Tab e do leitor
+  de tela, conferido na árvore de acessibilidade do Chrome); a faixa vem **depois** do cartão no
+  HTML, para o teclado chegar primeiro ao formulário; com `prefers-reduced-motion`, o cartão troca
+  de lado sem deslizar.
+- **Fora dos buscadores**: as duas páginas gravam `noindex, nofollow`. `useDocumentMeta` passou a
+  gravar o `robots` em toda página, com `index, follow` como padrão, para o `noindex` não ficar
+  grudado na próxima página da SPA.
+- **Sem gravação de tela no painel**: o Sentry não liga o Session Replay quando o site abre num
+  endereço do painel (`isPanelPath`), porque ali aparecem dados de saúde de pessoas reais. O
+  painel só é aberto digitando o endereço (recarga completa), então a checagem no início basta.
+  `isPanelPath` lê o endereço como o React Router o compara: **decodificado e sem diferenciar
+  maiúsculas** (`/Dashboard/Entrar` e `/%64ashboard/entrar` abrem o login, conferido no build de
+  produção). Sem isso, esses endereços abririam o painel com a gravação ligada (apontado na revisão
+  do CodeRabbit). Endereço que não decodifica conta como painel: na dúvida, não grava.
+- **O painel fica em pedaços próprios do JavaScript** (`lazy`): quem visita o site público não
+  baixa o painel.
+
+**Adiado para a branch do layout do painel** (`feat/dashboard-shell`, feito: ver "Guarda de rota do painel", 2026-10-26): a guarda de rota do
+`/dashboard` (sem sessão → login; senha temporária → troca) e a página inicial. A página inicial é
+uma tela nova, que precisa de aprovação de layout; uma página provisória aqui seria código jogado
+fora. Pelo mesmo motivo saiu o "voltar para onde a pessoa estava" depois do login: quem preenche
+esse endereço é a guarda, que ainda não existe. Até lá, depois do login, `/dashboard` mostra a
+página de "não encontrada", dentro da branch guarda-chuva `feat/dashboard`, que não vai para a
+`main` sem o resto.
+
+**Alternativas rejeitadas**:
+
+- **Duas páginas separadas**: cada troca de rota desmontaria o cartão, e não haveria deslize.
+- **Trocar de lado só com estado local, sem mudar o endereço**: o "voltar" e o link direto para a
+  troca de senha deixariam de funcionar.
+- **Esconder a metade inativa da faixa só com `opacity: 0`**: o leitor de tela e o Tab ainda
+  chegariam ao botão invisível.
+
+**Testes**: unitários do kit, dos esquemas, do mapa de erros, dos quatro hooks, dos dois
+formulários e da página (troca de lado, foco, navegação depois do login, troca obrigatória, sair);
+`isPanelPath`, o `robots` e o Sentry sem gravação no painel. E2E em `tests/auth/auth-pages.spec.ts`
+nos 5 projetos: axe WCAG 2.1 AA nas duas páginas, ordem do Tab sem a metade `inert`, posição do
+cartão (48px de cada borda), faixa escondida no celular, alvos de 48px e transição desligada com
+movimento reduzido.
+
+---
+
+## 2026-10-25 — Kit de formulário em `shared/components/ui`
+
+**Contexto**: o painel vai ter cerca de dez formulários (login, troca de senha, usuário, cidade,
+aprovação, rejeição, mudança de status, nota, mensagem). Usados por duas ou mais features, os
+componentes de formulário vão para `shared/`, pelo critério do projeto.
+
+**Decisão**: quatro componentes, cada um garantindo sozinho uma regra que, espalhada pelas telas,
+seria esquecida em alguma:
+
+- `Button`: 48px de altura (alvo de toque) e estado de carregamento com `aria-disabled` e texto
+  próprio, não `disabled`: um botão desabilitado perde o foco, a lição do "Tentar de novo" do
+  quadro. O clique é ignorado durante o carregamento, inclusive o envio do formulário.
+- `TextField`: rótulo acima e ligado ao campo, dica e erro em `aria-describedby`, `aria-invalid`,
+  fonte de 16px (abaixo disso o iPhone dá zoom no campo).
+- `PasswordField`: mostrar/esconder num botão de verdade, com `aria-pressed`.
+- `FormAlert`: erro do formulário inteiro, com `role="alert"`.
+
+Os textos do kit ficam em `shared/data/uiContent.ts`, não dentro dos componentes.
+
+**Alternativas rejeitadas**: uma biblioteca de componentes pronta (Radix, shadcn): quatro
+componentes simples não justificam a dependência, e as regras acima continuariam sendo do projeto.
+
+**Testes**: `Button`, `TextField`, `PasswordField` e `FormAlert` em
+`shared/components/ui/__tests__`, cada um conferindo a regra que promete (foco mantido durante o
+carregamento, descrição acessível com dica e erro, `aria-pressed`, `role="alert"`).
 
 ---
 

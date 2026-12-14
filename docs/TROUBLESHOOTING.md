@@ -4,6 +4,152 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## Commit levou um arquivo que não estava em stage
+
+**Data**: 2026-12-12
+
+**Sintoma**: `git show --stat` (ou o diff do PR) mostra no commit um arquivo que você não colocou
+em stage. O hook passou sem aviso.
+
+**Causa raiz**: o arquivo mudou enquanto o `pre-commit` rodava, quase sempre porque o editor salvou
+(salvamento automático ou formatar ao salvar). Desde a 17.6, o `lint-staged` faz `git add` de todo
+arquivo rastreado que mudou durante as tarefas, não só dos que estavam em stage. É um risco aceito
+de propósito (ver a entrada do `lint-staged` 17 em `DECISIONS.md`).
+
+**Solução**, antes do push. Duas regras valem para as duas receitas abaixo:
+
+- se um comando falhar (o hook recusar o commit, por exemplo), pare e resolva antes de seguir: os
+  passos seguintes contam que o anterior deu certo;
+- se o próprio intruso tiver mudança sua em andamento, além da que entrou no commit, termine e
+  commite essa mudança antes de começar. Senão o `pop` final recusa, porque a receita já mexeu no
+  arquivo. Nada se perde (o stash continua guardado), mas desfazer à mão dá mais trabalho.
+
+Quando o intruso está no **último** commit:
+
+```bash
+git stash                                                         # guarda o seu trabalho, em stage e fora dele
+git restore --source=HEAD~1 --staged --worktree <arquivo-a-mais>  # volta o intruso à versão anterior
+git commit --amend --no-edit                                      # refaz o commit sem ele, com o hook
+git diff HEAD~1 HEAD -- <arquivo-a-mais>                          # precisa sair vazio: o intruso saiu
+git restore --source=HEAD@{1} --worktree <arquivo-a-mais>         # a mudança dele volta, fora do stage
+git stash pop --index                                             # devolve o seu trabalho, com o stage como estava
+```
+
+- Por que voltar o intruso também no arquivo (`--worktree`) e não só no stage: com a mudança dele
+  fora do stage durante o hook, o `lint-staged` pode falhar com "Failed to restore unstaged
+  changes" (ver a entrada seguinte). O `HEAD@{1}` é o commit de antes do `--amend`, pelo reflog: é
+  de lá que a mudança volta.
+- Se o `git stash` disser `No local changes to save`, pule o último passo: o `pop` traria um stash
+  antigo. O `git stash` guarda o stage e o resto em separado, e o `--index` devolve cada um ao seu
+  lugar. Tirar os arquivos do stage com `git restore --staged` não serve: se a parte de fora mexe
+  nas mesmas linhas, a versão que estava em stage se perde.
+- Se o `git diff` mostrar só formatação, o hook formatou a versão anterior do intruso, que ainda não
+  seguia o Prettier: o `lint-staged` roda em tudo o que está em stage, e o intruso restaurado está.
+  É uma mudança só de formato e pode ficar no commit. A outra saída seria pular o hook, e o projeto
+  não pula.
+- O `--amend` mantém os pais do commit, então serve também para um commit de merge, desde que o
+  outro lado do merge não tenha mexido no arquivo intruso (o `HEAD~1` é o lado da sua branch).
+- Se o `stash pop` falhar, o stash continua guardado (`git stash list`) e nada se perdeu. Com
+  conflito marcado no arquivo, resolva e só rode `git stash drop` depois de conferir, com
+  `git diff --cached` e `git diff`, que o stage e o arquivo voltaram como estavam: o `drop` apaga a
+  única cópia.
+- Se o `pop` falhar sem marcar conflito ("conflicts in index. Try without --index."), quase sempre
+  o intruso tinha mudança sua em andamento (a segunda regra do início). Guarde antes uma cópia do
+  arquivo (`cp <arquivo-a-mais> <arquivo-a-mais>.bak`): o que você editou nele depois do
+  `git stash` não está no stash nem em commit, e o passo seguinte apaga. Volte o arquivo ao commit
+  (`git restore --source=HEAD --worktree <arquivo-a-mais>`) e rode
+  `git stash branch recupera-trabalho`: ele cria uma branch no commit em que o stash foi feito e
+  devolve o stage e o arquivo exatamente como estavam, soltando o stash só se der certo. Dali,
+  trazer o trabalho para a sua branch é decisão sua, linha por linha, porque ele foi feito em cima
+  do intruso. A cópia `.bak` fica fora do Git: tire dela o que precisar e apague.
+- Se o `--amend` recusar porque o commit ficaria vazio (o intruso era a única mudança dele), o commit
+  inteiro sobra. Tire-o e devolva a mudança ao arquivo: `git reset --soft HEAD~1`, depois
+  `git restore --source=HEAD@{1} --worktree <arquivo-a-mais>` e `git stash pop --index`.
+
+Se já houver commits depois do afetado, a receita acima não serve (ela mexe só no último). Em vez
+de reescrever o histórico, faça um commit novo que desfaz só a mudança do intruso:
+
+```bash
+git stash                                                                    # guarda o seu trabalho, em stage e fora dele
+git diff --binary <afetado>^1 <afetado> -- <arquivo-a-mais> | git apply -R --3way --index   # desfaz a mudança do afetado no arquivo
+git diff --cached                                                            # leia: precisa desfazer só o intruso
+git commit -m "revert: drop unintended file change" -m "<arquivo-a-mais>"  # o caminho vai no corpo
+git restore --source=HEAD~1 --worktree <arquivo-a-mais>                      # a mudança dele volta, fora do stage
+git stash pop --index                                                        # devolve o seu trabalho, com o stage como estava
+```
+
+- Por que não `rebase -i`: ele refaz os merges do caminho do zero, e o que existia só no commit de
+  merge (um arquivo novo, uma resolução de conflito) some, mesmo com `--rebase-merges`. O commit
+  novo não reescreve nada: o intruso continua no histórico da branch, mas sai do resultado.
+- Por isso esta receita não serve para segredo. O gitleaks roda depois do `lint-staged` e barra os
+  segredos que as regras dele reconhecem, mas um formato que ele não conhece passa. Se o intruso
+  pode ter levado um segredo, trate a credencial como vazada: revogue e gere outra. Tirar do
+  histórico não basta, porque quem já viu o commit (ou o remoto, depois do push) continua com ela.
+- O `--binary` faz o `git diff` gerar um patch que o `git apply` consegue desfazer também num
+  arquivo binário; sem ele, a receita falha com "cannot apply binary patch".
+- O patch desfaz **tudo** o que o afetado mudou no arquivo, não só o intruso. Por isso o
+  `git diff --cached` vem antes do commit. Ele pode mostrar mais do que o intruso em dois casos:
+  quando o afetado é um merge (o `<afetado>^1` é o primeiro pai, e a diferença inclui o que veio do
+  outro lado) e quando um commit seguinte pôs de novo o mesmo valor que o intruso tinha posto. Se
+  aparecer algo além do intruso, devolva essa parte no arquivo e no stage (`git add -p`) antes de
+  commitar.
+- O `--3way` usa as versões inteiras do arquivo, e não só as linhas vizinhas: o patch encaixa mesmo
+  que um commit seguinte tenha mexido perto. Se ele parar em conflito (um commit seguinte mexeu nas
+  mesmas linhas), resolva no arquivo, rode `git add <arquivo-a-mais>` e siga do `git commit`.
+- O `HEAD~1`, depois do commit novo, é o commit de antes da correção: é de lá que a mudança volta.
+- O caminho do arquivo vai no corpo da mensagem (`-m` de novo), não no título: o commitlint limita o
+  título a 72 caracteres, e muitos caminhos do projeto passam de 40.
+- As observações da receita de cima valem aqui: o `git stash` vazio, a formatação e o `pop` que
+  falha.
+
+Para não acontecer: não salvar arquivos enquanto o commit roda. Conferir com `git show --stat`
+depois de cada commit é o que pega o caso, e a `/revisao-pre-push` também olha os arquivos da
+branch.
+
+---
+
+## Commit falha no `pre-commit` com "Failed to restore unstaged changes"
+
+**Data**: 2026-12-12
+
+**Sintoma**: o `lint-staged` roda o ESLint e o Prettier sem erro, mas termina com
+`✖ Failed to restore unstaged changes!` e `Reverting to original state because of errors…`. O
+commit não é criado. O arquivo volta exatamente como estava antes do `git commit`.
+
+**Causa raiz**: um arquivo com parte em stage e parte fora, com as duas partes a menos de 3 linhas
+uma da outra, e uma tarefa (o `eslint --fix` ou o Prettier) mudando a parte em stage. Para rodar as
+tarefas só sobre o que vai para o commit, o `lint-staged` esconde a parte de fora num patch e
+reaplica esse patch no fim. Desde a 17.7.0, o patch leva 3 linhas de contexto para não voltar no
+lugar errado (ver a entrada do `lint-staged` 17 em `DECISIONS.md`). Se uma tarefa mudou essas
+linhas de contexto, o patch não encaixa mais.
+
+```
+stage:      export const a   =  1   ← o Prettier vira "export const a = 1"
+fora:       export const b = 2      ← o contexto deste patch era a linha de cima, que mudou
+```
+
+**Solução** (uma das duas):
+
+- colocar o arquivo inteiro no stage (`git add <arquivo>`), se a outra parte também for para o
+  commit;
+- rodar no arquivo as mesmas correções do hook, na ordem do `.lintstagedrc.json`, e só então
+  colocar em stage a parte do commit, para o hook não ter o que mudar:
+
+  ```bash
+  pnpm exec eslint --fix <arquivo>     # só para .js, .jsx, .ts e .tsx
+  pnpm exec prettier --write <arquivo>
+  git add -p <arquivo>                 # escolher de novo só os trechos do commit
+  ```
+
+  Só o Prettier não basta: se o ESLint ainda tiver o que corrigir (um `let` que vira `const`, por
+  exemplo), o hook muda a linha e o patch volta a não encaixar. As correções valem para o arquivo
+  inteiro, mas a parte de fora continua fora do stage.
+
+Não rebaixe o `lint-staged` para fugir do erro: as versões antigas não falham, mas devolvem as
+linhas no lugar errado sem avisar.
+
+---
+
 ## E2E da meta description do Guia falha de vez em quando no Mobile Safari
 
 **Data**: 2026-12-11
@@ -79,6 +225,636 @@ Settings → Rules → "Proteger branches de integração" → "Require status c
 
 ---
 
+## `VITE_SENTRY_TRACES_SAMPLE_RATE=0` ligava 100% de tracing
+
+**Data**: 2026-12-11
+
+**Sintoma**: com a taxa configurada em `0`, para poupar a cota do Sentry, o app enviava todos os
+traces. Nenhum erro aparecia; só a cota sendo gasta.
+
+**Causa raiz**: a leitura era `Number(env) || 1.0`. O `||` troca qualquer valor _falsy_ pelo da
+direita, e `0` é falsy. O operador servia para "valor ausente", mas `Number('')` também é `0`, então
+ausente e zero viravam a mesma coisa, e os dois caíam no padrão.
+
+**Solução**: tratar "ausente" (`undefined` ou texto vazio) antes de converter, e validar o número
+(finito, entre 0 e 1). Ver DECISIONS (2026-12-11, taxas do Sentry).
+
+**Regra prática**: `x || padrão` só serve quando 0, `''` e `false` também devem cair no padrão.
+Para "só quando faltar", use `x ?? padrão`, e trate texto vazio à parte: variável de ambiente
+vazia chega como `''`, não como `undefined`.
+
+---
+
+## Teste unitário aceitava "(você)" colado no nome: o jsdom põe espaço onde o navegador não põe
+
+**Data**: 2026-12-11
+
+**Sintoma**: na auditoria do fichário, a árvore de acessibilidade do Chromium mostrava
+"Carla Dias(você)", sem espaço. Mas o teste unitário `drawerOf('Carla Dias (você)')`, que procura
+o drawer por esse nome, passava. E outro teste afirmava `'Carla Dias(você)'` como texto esperado,
+com o defeito gravado como regra.
+
+**Causa raiz**: o espaço vinha só de uma margem (`ml-2`), e no DOM não havia caractere entre o
+nome e o `<span>`. O Chrome calcula o nome acessível juntando o texto inline como ele está. A
+biblioteca que o Testing Library usa no jsdom (`dom-accessibility-api`) não tem layout e separa os
+elementos com espaço por conta própria. O mesmo DOM dava nomes diferentes nos dois ambientes.
+
+**Solução**: um espaço de verdade (`{' '}`) antes do `<span>`. No unitário, a prova é o
+`textContent`, que não passa por esse cálculo. No e2e, `toHaveAccessibleName('Carla Dias (você)')`
+no navegador real; sem o espaço, ele falha com `Received: "Carla Dias(você)"`. Ver DECISIONS
+(2026-12-11, auditoria).
+
+**Regra prática**: nome acessível com mais de um elemento se prova no navegador, e não no jsdom.
+Margem e gap são só visuais: separação de palavras precisa ser texto.
+
+---
+
+## e2e de CLS da Transparência falhando 1 vez em 40, só no firefox
+
+**Data**: 2026-11-26
+
+**Sintoma**: `transparency-section.spec.ts > should not shift the layout when the totals arrive`
+saiu como "flaky" no relatório do Playwright do CI (#95): falhou na primeira tentativa e passou na
+segunda, então o `retries: 2` deixou o CI verde. O erro não fala de layout:
+
+```
+TypeError: Cannot read properties of null (reading 'height')
+> const loadedHeight = (await firstCard.boundingBox())!.height
+```
+
+Reproduzido localmente: 1 falha em 40 rodadas (`--repeat-each 40 --retries 0 --workers 4`, só
+firefox). No `error-context.md` da falha, a seção está completa, com os quatro cards e os números.
+
+**Causa raiz**: corrida no teste, não defeito da aplicação. O teste mede a altura no primeiro
+instante em que o `<dl>` existe, mas `boundingBox()` devolve `null` quando o elemento ainda não tem
+caixa visível. A explicação mais provável, não provada, é que o firefox ainda não tinha calculado o
+layout do card recém-inserido. O `!` transformava esse "ainda não" num `TypeError`, que escondia o
+motivo.
+
+**Solução**: antes e depois da chegada dos totais, `expect.poll` repete a leitura só até existir
+uma altura (`toBeGreaterThan(0)`), guarda essa primeira altura e compara uma vez. Fazer polling até
+a altura ficar igual à do skeleton seria errado (apontado pelo CodeRabbit no #96): um card que
+aparece maior e depois se ajusta passaria, e o usuário teria visto o pulo. Provas:
+
+- 120 de 120 rodadas no firefox. Com a chance de falha de antes (1/40), passar em todas teria
+  ~5% de chance.
+- Prova inversa: sem o espaço da porcentagem no `StatsGridSkeleton`, o teste falha com
+  `Expected: 128, Received: 156`. O deslocamento real continua sendo pego, agora com uma mensagem
+  que diz o que aconteceu.
+
+**Regra prática**: o relatório do Playwright do CI mostra os "flaky" que o `retries` esconde. Vale
+olhar a cada PR. Medição de layout em e2e não lê `boundingBox()` uma vez só com `!`: espera até o
+valor existir.
+
+---
+
+## Testes de formulário falhando só com a máquina ocupada
+
+**Data**: 2026-11-26
+
+**Sintoma**: o pre-push falhou duas vezes, sem nenhuma mudança em `src/`, com a máquina recém-ligada
+(load average 10 a 23):
+
+- `CityTagsField > offers only the served cities`: `expect(element).toBeEnabled()` dentro de um
+  `waitFor`, com o campo ainda desabilitado.
+- `NewAccountForm > hides the cities for the administration...`: `Test timed out in 5000ms`.
+
+Rodados de novo, ou isolados, passavam.
+
+**Causa raiz**: limites calibrados para uma máquina ociosa. Medidos em 3 rodadas, os testes desses
+arquivos levam de 290 a 670 ms. O mais lento é sempre o primeiro do arquivo, que paga o aquecimento
+(primeira renderização, primeiro cliente do React Query, código ainda não otimizado), e é justamente
+ele que dependia do limite mais curto: o `waitFor` desiste em 1 s por padrão, a ~1,5× do tempo
+normal. Com a CPU dividida entre VS Code, Chrome e a atualização do flatpak que roda depois do
+boot, a máquina ficou mais de duas vezes mais lenta e o limite estourou. Não é a aplicação: a API
+dos testes é falsa e responde na hora, o tempo é todo do jsdom e do `userEvent`.
+
+Hipóteses descartadas, porque não reproduziram: CPU lenta (com 1 núcleo, o Vitest roda um arquivo
+por vez e nada falha) e CPU disputada isolada (suíte inteira em 2 núcleos, 4 workers e 2 processos
+queimando CPU: 1058 de 1058 nas duas rodadas). O pico real do pós-boot foi maior do que a simulação.
+
+**Solução**: `asyncUtilTimeout: 3000` no `src/test/setup.ts` (folga de ~5× sobre o pior caso
+medido) e `testTimeout: 10_000` no `vitest.config.ts`. O limite só diz quando desistir: o `waitFor`
+termina assim que a condição vale, então um teste que passa em 400 ms continua levando 400 ms. Prova:
+um `waitFor` cuja condição leva 1,5 s passa com o limite novo e falha em 1023 ms com o antigo.
+
+**Regra prática**: tempo limite de teste não mede desempenho; desempenho é do Lighthouse e do
+web-vitals. Para a lentidão não sumir de vista, `slowTestThreshold: 1000` destaca no relatório
+todo teste acima de 1 s, sem falhar. Na primeira rodada ele apontou dois, ambos de tentativas
+repetidas com espera (`useIbgeCities` e `ServiceAreasPage`). Quando um teste instável aparecer,
+guardar a saída inteira do hook: no primeiro episódio, só o resumo "1 failed" ficou registrado.
+
+---
+
+## A `key` no `<Route>` não remonta a pasta, e um teste "provou" o contrário
+
+**Data**: 2026-11-22
+
+**Sintoma** (comentário do CodeRabbit no #89): uma criação de conta iniciada na Equipe, terminada
+com o drawer de Gestores aberto, fechava esse drawer e reabria o da Equipe. Na triagem, eu afirmei
+que não acontecia, porque cada pasta é uma rota com `key` própria e o drawer antigo desmontaria. O
+teste que escrevi para provar isso passou.
+
+**Causa raiz**: duas.
+
+1. A `key` está no `<Route>`, e o React Router desenha o `element` dele num lugar fixo da árvore. As
+   duas pastas usam o mesmo componente (`TeamRoute`), então o React reaproveita a instância: nada
+   desmonta, o `isOpen` do drawer continua `true`, e o `close()` da criação antiga roda.
+2. O teste conferia o endereço logo depois de a janela "Conta criada" aparecer, mas o `navigate(-1)`
+   que fecha o drawer é aplicado numa transition, depois. Lido cedo, o endereço ainda era o certo. A
+   prova inversa denunciou: sem a guarda, o teste continuava passando. Uma sonda (um valor gravado
+   no `globalThis` e lido num `expect` que falha de propósito) mostrou `onCreated` rodando com
+   `isOpen=true`.
+
+**Solução**: o drawer guarda a pasta aberta e só fecha se for a mesma de quando a criação começou.
+O teste espera a criação terminar e chama `await act(async () => {})`, que descarrega o trabalho
+pendente do React (inclusive a transition), antes de ler o endereço. Sem a correção, ele falha com
+`/dashboard/equipe/nova`. Ver DECISIONS (2026-11-22, revisão do #89).
+
+**Regra prática**: `key` só remonta o componente que a recebe. E um teste que deveria provar que
+algo **não** acontece precisa de uma prova inversa: se ele passa com o defeito, não prova nada.
+
+---
+
+## e2e: contorno de foco ausente só no Firefox, com o foco no lugar certo
+
+**Data**: 2026-11-22
+
+**Sintoma**: o teste "a linha nova mostra o contorno depois de carregar mais" passava no Chromium e
+no WebKit e falhava no Firefox: a linha tinha o foco, mas `outline-style` vinha `none`.
+
+**Causa raiz**: o contorno usa `:focus-visible`, e cada navegador decide quando um foco movido **por
+código** combina com ele. O Firefox olha se a última **mudança de foco** veio do teclado. O teste
+chegava ao botão com `locator.focus()` (foco por código) e só então apertava Enter: para o Firefox,
+nenhuma navegação pelo teclado tinha acontecido. Não era defeito do produto: chegando ao botão com
+Tab, como uma pessoa faz, o contorno aparece.
+
+**Solução**: o teste chega ao botão pelo teclado (`Shift+Tab` e `Tab`) antes do Enter. A prova
+inversa (sem o contorno) continua falhando no Chromium e no Firefox.
+
+**Regra prática**: teste de `:focus-visible` precisa reproduzir o caminho do teclado, não só o
+estado final. `locator.focus()` é foco por código, e a heurística de cada navegador trata isso de um
+jeito.
+
+---
+
+## Foco caía no `<body>` quando "Tentar de novo" trazia um histórico vazio
+
+**Data**: 2026-11-22
+
+**Sintoma** (achado do CodeRabbit no #88): o histórico falhava ao carregar, a pessoa usava "Tentar
+de novo" pelo teclado, e a resposta vinha sem nenhuma ação. A mensagem "Nenhuma ação registrada
+ainda." aparecia, mas o foco ia para o `<body>`.
+
+**Causa raiz**: o `useRecoveryFocus` leva o foco para o seu `targetRef` quando o retry dá certo. O
+`targetRef` só estava na lista; o estado vazio não tinha alvo. O botão de retry some quando a busca
+acaba, e o foco fica sem lugar.
+
+**Solução**: o estado vazio também recebe o `targetRef` (uma `div` com `tabIndex={-1}`). Teste:
+retry que responde vazio, com o foco conferido na mensagem.
+
+**Regra prática**: com `useRecoveryFocus`, **todo** estado que pode substituir o erro precisa ter o
+alvo: lista, vazio, o que mais houver.
+
+---
+
+## Foco no item novo falhava: a Promise do `fetchNextPage` resolve antes da tela
+
+**Data**: 2026-11-22
+
+**Sintoma**: ao escrever o "Carregar ações mais antigas" do histórico, a primeira versão fazia
+`await fetchNextPage()` e procurava o item novo logo depois, para dar foco a ele. No teste do hook,
+`result.current.data` logo depois do `act` também ainda tinha só a primeira página.
+
+**Causa raiz**: a Promise do `fetchNextPage` resolve quando a página chega ao cache do TanStack
+Query, e não quando o React desenha a lista nova. Entre as duas coisas, o item ainda não existe no
+DOM.
+
+**Solução**: o clique guarda o índice da primeira ação nova num ref, e um efeito que depende do
+total de ações dá o foco quando esse total passa do índice, já com o item na tela. No teste,
+`waitFor` em vez de ler o resultado logo depois do `act`. Ver DECISIONS (2026-11-22, histórico).
+
+**Regra prática**: "os dados chegaram" e "a tela mostrou" são momentos diferentes. Mexer no DOM
+depois de uma busca é trabalho de efeito, não do `await`.
+
+---
+
+## Testes do drawer quebraram com o histórico: a API falsa não conhecia a rota
+
+**Data**: 2026-11-22
+
+**Sintoma**: com o histórico na aba Acesso, os testes do drawer acusaram
+`Cannot read properties of undefined (reading 'length')` dentro do `ActionHistory`.
+
+**Causa raiz**: o `fakeUsersApi` (e um teste com `fetch` programado à mão) respondia rotas
+desconhecidas com outra coisa (a lista de cidades), e o componente leu `page.actions` de uma
+resposta fora do contrato.
+
+**Solução**: ensinar à API falsa a rota nova (`staffActions`, filtrando por `actorId`) e separar
+cidades ativas de removidas por `status`, como a API real. O componente não ganhou defesa contra
+uma resposta que a API nunca manda: isso seria código para o teste, não para o produto.
+
+**Regra prática**: quando um componente passa a chamar uma rota nova, toda API falsa que o
+renderiza precisa conhecê-la. Melhor ainda: a falsa lança erro em rota desconhecida, como o
+`routeApi` faz.
+
+---
+
+## Estado do filtro sumia ao digitar logo depois de escolhê-lo
+
+**Data**: 2026-11-21
+
+**Sintoma**: no e2e, só no Firefox, escolher SP e preencher a busca deixava a URL em
+`?busca=jose`, sem `estado=SP`. Nos outros navegadores o mesmo teste passava.
+
+**Causa raiz**: o hook escrevia com `setSearchParams(atual => …)`. No React Router, `atual` são os
+params da **última renderização**, e não os da escrita anterior (a documentação do React Router
+avisa: a forma com função não enfileira como o `setState`). Como o React Router aplica a URL numa
+transition, a renderização com `estado=SP` ainda não tinha acontecido quando a busca foi escrita, e
+a busca partiu de uma URL sem o estado. O Firefox só deixou visível uma corrida que existia em todos.
+
+**Solução**: o hook guarda a última URL que escreveu num ref e parte dela em cada escrita. Um efeito
+atualiza o ref a cada renderização com params novos, para acompanhar mudanças de fora (o cartão da
+pasta, Voltar). Teste unitário: duas escritas no mesmo `act`, sem renderização entre elas.
+
+**Regra prática**: a função de `setSearchParams` não é um `setState`. Duas escritas seguidas, antes
+de a tela atualizar, precisam partir de um valor que a própria escrita mantém.
+
+---
+
+## Busca dos filtros continuava filtrando depois de clicar na pasta
+
+**Data**: 2026-11-21
+
+**Sintoma** (achado do CodeRabbit no #86): com `?estado=MG&busca=ana`, clicar no cartão "Equipe"
+levava a `/dashboard/equipe`. Estado e Cidade voltavam a "todos", mas o campo de busca continuava
+com "ana" e a lista, filtrada, enquanto a URL dizia que não havia filtro. Recarregar mudava o
+resultado.
+
+**Causa raiz**: a busca vive num `useState` (para não perder letras com as transitions do React
+Router), e o inicializador do `useState` só roda na montagem. A pasta é a mesma rota, então a
+lista não remonta: a URL mudou e o estado não soube.
+
+**Solução**: o hook guarda o último valor visto da URL e, quando ele muda, compara com o texto
+digitado sem os espaços das pontas. Diferente quer dizer que a mudança veio de fora, e o campo
+segue a URL. A comparação com o texto aparado evita que a própria digitação ("ana " na tela,
+"ana" na URL) apague o espaço que a pessoa acabou de digitar. Ver DECISIONS (2026-11-21,
+filtros).
+
+**Regra prática**: estado local inicializado a partir de algo que pode mudar (prop, URL) precisa
+de um caminho para acompanhar a mudança. Quando o componente não remonta, o inicializador não
+roda de novo.
+
+---
+
+## Callback do `mutate()` não roda: a senha temporária nunca aparecia
+
+**Data**: 2026-11-21
+
+**Sintoma** (achado do CodeRabbit no #85): fechando o drawer "Nova conta" enquanto aparecia
+"Criando…", a conta era criada, mas a senha temporária nunca era mostrada.
+
+**Causa raiz**: no TanStack Query, os callbacks passados a `mutate(variables, { onSuccess })` só
+rodam enquanto o componente que chamou continua na tela. Fechado o drawer, o formulário saía, e o
+`onSuccess` era descartado em silêncio. Os callbacks do `useMutation({ onSuccess })` (atualizar o
+cache) continuam rodando, por isso a conta aparecia na lista.
+
+**Solução**: `await mutateAsync(...)`, que resolve a promessa mesmo depois de o componente sair, e a
+senha vai para a lista, que continua na tela. Teste: o `fakeUsersApi` ganhou `holdCreate`, para o
+teste fechar o drawer antes de a API responder.
+
+**Regra prática**: resultado que precisa sobreviver ao componente (senha, aviso, navegação) não fica
+num callback de `mutate()`.
+
+---
+
+## Aviso de "salvo" sumia quando a conta mudava de pasta
+
+**Data**: 2026-11-21
+
+**Sintoma** (achado do CodeRabbit no #85): ao trocar o papel de alguém de Assistente para Gestão e
+salvar, o drawer ia para `/dashboard/gestores/:id`, mas as regiões de status ficavam vazias: sem
+"salvo" e sem o aviso de casos fora do alcance.
+
+**Causa raiz**: no render em que a pasta não batia, a página devolvia `<Navigate>` no lugar do
+drawer. Isso desmontava o drawer e o formulário, e a outra pasta montava tudo de novo, com o estado
+vazio. Um teste com uma asserção feita para falhar mostrou o que estava na tela:
+`[ '', '', '' ]`.
+
+**Solução**: a página continua desenhando o drawer e navega num `useEffect`. A árvore tem a mesma
+forma nas duas pastas, e o React reaproveita o formulário com a mensagem. Ver DECISIONS
+(2026-11-21, drawer).
+
+**Regra prática**: `<Navigate>` no render desmonta tudo o que estava no lugar dele. Se o estado
+precisa atravessar a navegação, navegue num efeito.
+
+---
+
+## `/nova` aberto direto ficava com o título de index.html
+
+**Data**: 2026-11-21
+
+**Sintoma** (segunda rodada do CodeRabbit no #85): abrir `/dashboard/gestores/nova` pelo endereço
+(ou recarregar ali) deixava a aba com o título inicial, sem o nome da pasta nem `noindex`.
+
+**Causa raiz**: uma regressão da correção do título da pasta. A lista passou a dar o título só
+quando não há drawer, mas o drawer da conta nova nunca teve título próprio: ele dependia de a
+lista sempre escrever "Equipe" ou "Gestores".
+
+**Solução**: o `NewAccountDrawerPage` chama `useDocumentMeta` ("Nova conta · Gestores",
+`noindex, nofollow`), como o drawer da conta já fazia. Ver DECISIONS (2026-11-21, drawer).
+
+**Regra prática**: ao tirar uma responsabilidade de um componente pai, procure os filhos que
+dependiam dela sem declarar.
+
+---
+
+## `focus:outline-none` do Tailwind não tira o contorno de foco
+
+**Data**: 2026-11-21
+
+**Sintoma**: o título do drawer, que recebe foco ao abrir (`tabIndex={-1}`), aparecia com o
+contorno roxo, mesmo com a classe `focus:outline-none`.
+
+**Causa raiz**: camadas de CSS. A regra `*:focus-visible { outline: … }` do `src/index.css` fica
+fora de qualquer `@layer`, e o Tailwind v4 põe as utilidades em `@layer utilities`. Uma regra fora
+de camada vence qualquer regra dentro de uma, seja qual for a especificidade. A classe nunca
+funcionou: os alvos do `useRecoveryFocus` também ganhavam o contorno.
+
+**Solução**: a regra global passou a `*:focus-visible:not([tabindex='-1'])`. Esses elementos
+recebem foco por código, para o leitor de tela anunciar onde a pessoa chegou, e não são controles.
+Ver DECISIONS (2026-11-21, drawer).
+
+**Regra prática**: antes de culpar a especificidade, veja se as duas regras estão na mesma camada.
+
+---
+
+## e2e: o Tab "sai" do drawer modal
+
+**Data**: 2026-11-21
+
+**Sintoma**: o teste que apertava Tab 25 vezes esperando o foco sempre dentro do `<dialog>` falhava:
+a cada volta completa, `document.activeElement` era o `<body>`.
+
+**Causa raiz**: a premissa do teste estava errada. O `showModal()` deixa a página de trás inerte,
+mas não prende o foco dentro da aba: ao passar do último controle, o foco vai para a interface do
+próprio navegador (barra de endereço), e a página vê o `<body>`. Depois ele volta ao primeiro
+controle do diálogo. Um registro de cada Tab mostrou o ciclo: 9 no drawer, 1 no `<body>`, 9 no
+drawer.
+
+**Solução**: o teste afirma a regra que importa, "o foco nunca chega a um elemento da página fora do
+drawer", aceitando o `<body>`. A prova inversa (`show()` no lugar de `showModal()`) faz o teste
+falhar.
+
+---
+
+## Testes que passariam com o defeito: `accessibleName` e `api.sent`
+
+**Data**: 2026-11-21
+
+**Sintoma**: dois testes novos passaram de primeira, e um deles passaria mesmo se o código estivesse
+errado.
+
+**Causa raiz**:
+
+- `screen.getAllByRole('radio').map(radio => radio.accessibleName)`: o jsdom não implementa
+  `accessibleName`, e o snapshot gravou `[undefined, undefined]`. Qualquer par de radios passaria.
+- No teste do "Cancelar" da conta, `expect(api.sent).toEqual([])`: o `fakeUsersApi` guarda as
+  criações em `sent` e as alterações em `changes`. Um "Cancelar" que salvasse não apareceria em
+  `sent`.
+
+**Solução**: `getByRole('radio', { name: … })` para cada radio esperado, mais a contagem; e
+`api.changes`. A prova inversa (o botão "Cancelar" como `type='submit'`) passou a falhar com
+`expected [ { name: 'Ana Lima' } ] to deeply equal []`.
+
+**Regra prática**: um teste novo que passa de primeira ainda não provou nada. Quebre o código de
+propósito e veja o teste falhar.
+
+---
+
+## e2e que passa na máquina e falha no CI: duas corridas de tempo
+
+**Data**: 2026-11-14
+
+**Sintoma**: no CI do PR 74 (suíte inteira, 1 worker, ~31 min), dois testes que sempre passavam
+localmente falharam ou ficaram instáveis:
+
+- `auth-pages.spec.ts`, "card on the left for login and on the right for the change": esperava
+  48px de folga à direita e recebeu 400. Falhou no Mobile Chrome e foi instável no Chromium.
+- `team.spec.ts`, "axe with the errors and the city list open": a lista de cidades não apareceu.
+  Foi instável no Mobile Chrome.
+
+**Causa raiz** (as duas são do teste, não do app):
+
+1. **O cartão foi medido antes de começar a deslizar.** O `cardAtRest` espera as animações que
+   _existem_ no cartão (`getAnimations()`). O React Router 7 renderiza a troca de rota dentro de
+   uma transição, então logo depois do clique pode ainda não haver animação nenhuma: a lista vem
+   vazia, `Promise.all([])` resolve na hora, e o cartão é medido no lugar do login (400 = a folga
+   do lado oposto). Com a CPU 6× mais lenta (DevTools), não havia animação logo após o clique em 8
+   de 10 execuções.
+2. **O React Hook Form roubou o foco depois que o teste digitou.** Num envio com erro, ele foca o
+   primeiro campo inválido duas vezes: na hora e de novo num `setTimeout`. Os erros podem aparecer
+   na tela antes desse timer. O teste via "Escreva o nome.", digitava na busca de cidade, a lista
+   abria, e então o timer devolvia o foco ao "Nome". A busca perdia o foco e a lista fechava. O
+   retrato da página no relatório do CI mostrava exatamente isso: a busca com "a" e sem
+   `[expanded]`.
+
+**Solução**:
+
+1. Depois do clique, o teste espera o sinal certo antes de medir: a URL da troca de senha e o
+   cartão saindo da posição do login (`expect.poll`). Só então espera a animação acabar.
+2. Depois do erro, o teste espera um `setTimeout` vazio (`formFocusSettled`). Timers com o mesmo
+   atraso rodam na ordem em que foram agendados, então o do React Hook Form, agendado antes, já
+   rodou. É determinístico, sem `waitForTimeout` chutado.
+
+**Como foi provado**: as duas falhas não aparecem numa máquina rápida, então foram provocadas.
+Para o cartão, a CPU ficou 6× mais lenta: a espera nova deu 48px nas 10 execuções. Para o foco,
+os `setTimeout` de 0ms foram atrasados em 200ms, como num navegador ocupado: sem a correção, o
+teste falhou 3 de 3 vezes com o mesmo erro do CI; com ela, passou 3 de 3.
+
+**Regra prática**: "esperar as animações que existem" e "o texto de erro apareceu" não são o
+mesmo que "a tela terminou de reagir". Espere o efeito que o teste quer medir.
+
+---
+
+## axe acusa contraste na pasta aberta: `opacity` no texto branco
+
+**Data**: 2026-11-12
+
+**Sintoma**: o e2e do painel passou a falhar no axe (`color-contrast`, `serious`) na página
+inicial da admin, apontando a legenda "em aberto" da pasta Reclamações. O título da mesma pasta,
+também branco, passava.
+
+**Causa raiz**: a legenda tinha `opacity-90`. Sobre um fundo colorido, branco a 90% vira uma
+mistura do branco com o fundo, e o contraste cai. Calculado: o branco puro sobre `purple-medium`
+dá 5,03:1, e a 90% dá 4,39:1, abaixo dos 4,5:1 que texto pequeno exige. O âmbar das Gestores
+caía igual (5,02 → 4,39). O verde da Equipe passava raspando (4,75). O axe só pegou o roxo porque
+nenhum teste abria a pasta Gestores.
+
+**Solução**: tirar a `opacity-90`, e diferenciar a legenda só pelo tamanho. O e2e passou a rodar o
+axe com **cada uma** das três pastas aberta. A prova inversa (devolver a `opacity-90`) faz
+falhar exatamente as pastas roxa e âmbar.
+
+**Regra prática**: para "suavizar" texto sobre fundo colorido, calcule o contraste da cor
+resultante. Não confie no olho, nem em um teste que só cobre uma das cores.
+
+---
+
+## Pre-commit barrado pelo gitleaks: senha inventada de teste tomada por segredo
+
+**Data**: 2026-10-28
+
+**Sintoma**: o commit dos testes da equipe não era criado. O `gitleaks protect --staged`
+acusava `generic-api-key` em `src/test/fixtures/users.ts` e `tests/panel/team.spec.ts`.
+
+**Causa raiz**: a regra `generic-api-key` junta duas pistas: uma palavra-chave no nome
+(`PASSWORD`) e um valor com **entropia** alta, isto é, caracteres variados como os de uma chave
+de verdade. A senha inventada `Xk3q-9fQa-2mPz` imitava bem demais uma senha gerada. O gitleaks
+não sabe que o valor é falso; só vê que ele tem cara de real.
+
+**Solução**: trocar o valor por `senha-de-teste`, que é legível e tem entropia baixa. Os testes
+só conferem que a senha aparece, não o formato dela. A alternativa de marcar a linha com
+`// gitleaks:allow` foi rejeitada: ensina o projeto a silenciar o scanner, e um segredo real
+colado ao lado da exceção também passaria.
+
+---
+
+## "Escolha pelo menos uma cidade" não aparecia com os outros erros: causa diagnosticada errado
+
+**Data**: 2026-10-28
+
+**Sintoma**: no print da equipe com o formulário enviado vazio, apareciam os erros de nome,
+e-mail e papel, mas não o de cidade.
+
+**Primeiro diagnóstico (errado)**: "o Zod pula o `.refine` enquanto qualquer campo é inválido".
+A correção foi a opção `when` do `refine`, que o fazia rodar quando papel e cidades eram válidos.
+Um teste com papel "gestão" e nome vazio mostrou os três erros, e a correção pareceu confirmada.
+
+**Como apareceu**: na prova inversa, tirar o `when` não quebrou nenhum teste. Uma sonda no Node
+mostrou que, no Zod 4, o `refine` **roda** depois de checagens que falham (`min`, formato de
+e-mail). Só um **erro de tipo** o pula, porque sem o tipo certo a regra não tem como confiar nos
+dados que recebe:
+
+```
+nome "" · e-mail "" · papel "manager" · 0 cidades  →  nome | e-mail | cidade   (sem `when`)
+nome "" · e-mail "" · SEM papel       · 0 cidades  →  nome | e-mail | papel    (sem `when`)
+```
+
+**Causa raiz**: o formulário vazio não tinha **papel**, e papel ausente é erro de tipo (o `enum`
+não aceita `undefined`). O `when` também exigia papel válido, então não mudava nada. E sem papel
+o comportamento está certo: não dá para saber se a cidade é obrigatória.
+
+**Solução**: o `when` saiu. Ficou o teste "shows the missing city together with the other errors",
+que protege o comportamento caso uma versão do Zod mude essa regra. **Lição**: o teste que
+"confirma" uma correção precisa reproduzir o cenário do sintoma (aqui, o formulário sem papel), e
+a prova inversa vale também para a correção: se tirá-la não quebra nada, ela não era necessária.
+
+---
+
+## Prova inversa que "pega" pelo motivo errado
+
+**Data**: 2026-10-28
+
+**Sintoma**: para provar que o item "Equipe" do menu é só da administração, a sabotagem apagou a
+linha `roles: ['admin']` do item. Os testes quebraram, mas foram os errados: "gives admin the
+panel home", "gives assistant the panel home"...
+
+**Causa raiz**: sem `roles`, `item.roles.includes(role)` lança erro para **qualquer** papel. A
+sabotagem quebrou o arquivo, não a regra; o teste da regra nem chegou a ser avaliado.
+
+**Solução**: sabotar trocando o valor por outro **válido** (`roles: EVERY_ROLE`). Aí só "shows the
+team only to the administration" falha. Regra: a sabotagem tem que deixar o código funcionando
+com a regra errada, e o teste que falha tem que ser o da regra, não um vizinho.
+
+---
+
+## Foco cai no `<body>` depois de "Tentar de novo", só quando a consulta vem por prop
+
+**Data**: 2026-10-27
+
+**Sintoma**: na lista de cidades, depois de um "Tentar de novo" que dá certo, o foco ia para o
+`<body>`. Nas contagens da página inicial, com o mesmo `useRecoveryFocus`, funcionava.
+
+**Causa raiz**: a página chamava `useServiceAreas` e passava o resultado como prop para a lista,
+que chamava o `useRecoveryFocus`. Quando a tentativa termina, o hook encerra o `isRetrying` e, no
+efeito seguinte, procura a lista para focar. Mas o TanStack Query avisa os componentes que
+observam a consulta com um pequeno atraso (`notifyManager`), e a página só repassa os dados novos
+um render depois. Nesse meio, a lista ainda recebia a prop antiga ("erro"), não estava montada, e
+o efeito não tinha o que focar.
+
+```
+contagens:  [useQuery + useRecoveryFocus]  → o render que encerra a tentativa já tem os dados
+cidades:    página [useQuery] → prop → lista [useRecoveryFocus]
+            render 1: tentativa encerrada, prop ainda "erro" → efeito: nada a focar
+            render 2: a prop chega com os dados              → efeito já rodou
+```
+
+**Solução**: a lista chama a própria consulta (a página lê o mesmo cache para as contagens das
+abas, sem pedido a mais). Regra: **a consulta e o `useRecoveryFocus` ficam no mesmo componente**.
+O teste "keeps the retry button focused while it retries, then focuses the list" falhava antes e
+passa depois.
+
+---
+
+## Um teste passa sozinho e falha depois de outro: a API falsa alterava a fixture
+
+**Data**: 2026-10-27
+
+**Sintoma**: os testes de remover "Varginha/MG" não achavam o botão, mas só quando rodavam depois
+do teste de correção, que troca Varginha por Vargem Alegre.
+
+**Causa raiz**: a API falsa (`src/test/fakeServiceAreasApi.ts`) copiava as listas
+(`[...active]`), mas não as cidades de dentro. A correção (`Object.assign`) mudou o objeto
+`VARGINHA` da fixture, e os testes seguintes começaram com "Vargem Alegre".
+
+**Solução**: copiar cada cidade (`active.map(area => ({ ...area }))`). Regra: um dublê com estado
+copia **os objetos**, não só o array.
+
+---
+
+## jsdom: `<dialog>` sem `showModal()` nem `close()`
+
+**Data**: 2026-10-27
+
+**Sintoma**: `TypeError: dialog.showModal is not a function` nos testes do `ConfirmDialog`.
+
+**Causa raiz**: o jsdom 25 tem o elemento e a propriedade `open`, mas não os métodos.
+
+**Solução**: em `src/test/setup.ts`, os dois métodos só alternam o atributo `open`. O que o
+navegador faz de verdade nesse modo (foco preso, página inerte, Escape) é conferido no E2E. No
+teste de unidade, o Escape é simulado com o evento `cancel`.
+
+---
+
+## Playwright não clica numa opção com `aria-disabled`
+
+**Data**: 2026-10-27
+
+**Sintoma**: o teste "should not let an already served city be chosen" estoura o tempo em
+`locator.click`.
+
+**Causa raiz**: o Playwright trata `aria-disabled="true"` como desabilitado e espera o elemento
+habilitar antes de clicar. O `force: true` resolveria, mas a regra `playwright/no-force-option`
+(e o `--max-warnings 0`) não deixa.
+
+**Solução**: `locator.dispatchEvent('click')`, que manda o clique direto, como o de uma pessoa.
+
+---
+
+## axe: contagem das abas com contraste 4,34:1
+
+**Data**: 2026-10-27
+
+**Sintoma**: o axe acusa `color-contrast` no "(1)" ao lado de "Removidas".
+
+**Causa raiz**: `text-slate-500` sobre `bg-slate-100` dá 4,34:1; texto de 14px pede 4,5:1. Sobre
+branco, o mesmo cinza passa (4,8:1), por isso não aparecia em outros lugares.
+
+**Solução**: `text-slate-600`. Regra: cinza claro sobre fundo cinza precisa ser conferido; sobre
+branco, `slate-500` é o limite.
+
+---
+
 ## `pnpm lint` falha num `.d.ts` gerado, só num clone novo
 
 **Data**: 2026-10-27
@@ -103,6 +879,99 @@ Quem já tinha o projeto ainda tem os `.d.ts` gravados pela configuração antig
 Para validar a correção como num clone novo, sem o cache incremental:
 `rm -f node_modules/.tmp/tsconfig.node.tsbuildinfo && pnpm build && pnpm lint`. Nenhum `.d.ts`
 novo deve aparecer no `git status`.
+
+---
+
+## SkipLink sem fundo ao receber o foco, com o teste unitário passando
+
+**Data**: 2026-10-26
+
+**Sintoma**: no site público e no painel, o primeiro Tab mostra "Pular para o conteúdo principal"
+sem fundo, com o texto sobre o conteúdo da página. O teste do `SkipLink` passava.
+
+**Causa raiz**: duas, uma escondendo a outra.
+
+1. O componente usava `focus:bg-primary focus:text-secondary`. O tema do Tailwind v4
+   (`@theme` em `index.css`) não define `primary` nem `secondary`. **Classe com cor inexistente
+   não dá erro**: o Tailwind simplesmente não gera a regra, e o build e o lint passam.
+2. O teste afirmava `toHaveClass('focus:bg-primary', ...)`. Ele conferia o **nome** da classe,
+   não o efeito, e por isso protegia o defeito: qualquer correção o quebraria. O jsdom não aplica
+   CSS, então um teste unitário não tem como ver a cor.
+
+**Solução**: trocar para cores do tema (`focus:bg-purple-dark focus:text-white`) e conferir a
+**cor pintada** no navegador real, no E2E (`toHaveCSS('background-color', ...)` com o link
+focado, em `tests/panel/panel-shell.spec.ts`). Prova inversa: com as classes antigas de volta, os
+dois testes E2E falham com `rgba(0, 0, 0, 0)`.
+
+**Lição**: ao revisar um componente, procurar classes de cor que não estão no `@theme`
+(`grep` por `bg-primary`, `text-secondary` e afins). Teste de classe CSS só vale para classes
+que mudam comportamento (`sr-only`), não para cores.
+
+---
+
+## "does not provide an export named …" no `pnpm dev`, com o arquivo certo no disco
+
+**Data**: 2026-10-25
+
+**Sintoma**: a página do painel cai no `ErrorBoundary` ("Algo deu errado"), e o console diz que
+`AuthLayout.tsx` não exporta `AuthLayout`. O arquivo exporta. O build de produção funciona.
+
+**Causa raiz**: o arquivo foi regravado com o `pnpm dev` aberto e ficou vazio no disco por um
+instante. O observador do Vite leu nesse instante e guardou a versão vazia: o módulo servido tinha
+171 bytes, só o mapa de código (`sourcesContent: [""]`).
+
+**Solução**: recarregar a página; se continuar, alterar a data do arquivo (`touch`) ou reiniciar o
+`pnpm dev`. Para confirmar, baixar o módulo do servidor (`curl
+http://localhost:5173/src/.../Arquivo.tsx`) e procurar o `export`.
+
+---
+
+## O teste acha dois botões "Entrar", e o leitor de tela só um
+
+**Data**: 2026-10-25
+
+**Sintoma**: no login, `getByRole('button', { name: 'Entrar' })` falha com "resolved to 2
+elements", no Playwright e no Testing Library.
+
+**Causa raiz**: o segundo "Entrar" é o botão de trocar de lado, na metade escondida da faixa, que
+está dentro de um elemento `inert`. O navegador tira essa metade da árvore de acessibilidade
+(conferido na árvore do Chrome via CDP), mas o seletor por papel do Playwright não consulta o
+`inert`, e o jsdom não aplica CSS (os dois lados da faixa e a cópia do celular existem).
+
+**Solução**: procurar o botão dentro do formulário (`form.getByRole(...)`) ou dentro da faixa
+(`aside`). Não é defeito da página: quem usa leitor de tela só recebe os botões do lado visível.
+
+---
+
+## axe acusa contraste de 1.1 só no WebKit, em cores que não existem no layout
+
+**Data**: 2026-10-25
+
+**Sintoma**: o teste WCAG das páginas de login falha no WebKit e no Mobile Safari com contraste
+de 1.1 e 1.2 (`#ffffff` sobre `#f3f3fe`, `#9694b0` sobre `#8684ae`). No Chromium passa.
+
+**Causa raiz**: o axe rodou no meio da animação de entrada do cartão, com ele ainda
+semitransparente. O WebKit carregou mais devagar e pegou esse momento.
+
+**Solução**: esperar o fim das animações do próprio elemento antes de medir
+(`element.getAnimations().map(a => a.finished)`), em vez de um tempo fixo. Vale para qualquer
+medida de cor ou de posição de um elemento animado.
+
+---
+
+## Teste de Tab no Firefox lê o mesmo botão várias vezes
+
+**Data**: 2026-10-25
+
+**Sintoma**: apertando Tab 8 vezes, o Firefox devolve o último botão da página repetido.
+
+**Causa raiz**: depois do último elemento focável, o Tab do Firefox sai da página para a interface
+do navegador, e o `document.activeElement` continua apontando para o último elemento. O Chromium
+volta ao `<body>`.
+
+**Solução**: o teste aperta Tab só o número de vezes que a página tem de elementos e compara a
+ordem. Foi esse teste que mostrou um defeito real: a faixa vinha antes do cartão no HTML, e o
+primeiro Tab ia para "Trocar a senha" em vez do e-mail (corrigido; ver `DECISIONS.md`).
 
 ---
 
