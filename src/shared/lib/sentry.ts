@@ -1,5 +1,29 @@
 import * as Sentry from '@sentry/react'
+import type { ExhaustiveDataCollection } from '@sentry/react'
 import { isPanelPath } from '@shared/data/routes'
+
+const IDENTIFYING_HEADERS = {
+  deny: ['forwarded', '-ip', 'remote-', 'via', '-user'],
+}
+
+// Since Sentry 11, whatever is not configured here is collected (IP, cookies, HTTP bodies). The
+// panel's bodies carry complaints about people's health, and its address carries the account
+// search (a name or an e-mail), so neither leaves the browser. `satisfies` fails the type-check
+// when a new SDK version brings a category, so it is decided before it starts being collected.
+export const DATA_COLLECTION = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: { request: IDENTIFYING_HEADERS, response: IDENTIFYING_HEADERS },
+  httpBodies: [],
+  urlQueryParams: false,
+  graphQL: { document: false, variables: false },
+  genAI: { inputs: false, outputs: false },
+  mcp: { inputs: false, outputs: false },
+  databaseQueryData: false,
+  queues: false,
+  stackFrameVariables: false,
+  frameContextLines: 5,
+} satisfies ExhaustiveDataCollection
 
 const BROWSER_EXTENSION_SCHEMES = ['chrome-extension://', 'moz-extension://']
 
@@ -58,6 +82,7 @@ export function initSentry() {
   Sentry.init({
     dsn,
     environment,
+    dataCollection: DATA_COLLECTION,
     integrations: [
       Sentry.browserTracingIntegration(),
       // The panel shows health data about real people: its screen is never recorded. It is only
