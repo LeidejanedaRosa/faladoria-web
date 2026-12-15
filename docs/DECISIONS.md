@@ -24,9 +24,18 @@ ficam desligados e nenhuma categoria fica ligada por inteiro. O `@sentry/react` 
 
 ```
 categoria          template                      faladoria
-urlQueryParams     bloqueia chaves de IP/proxy   false: nada da URL vai para o Sentry
+urlQueryParams     bloqueia chaves de IP/proxy   false: a URL vai sem a query (origem e caminho ficam)
 o resto            igual                         igual
 ```
+
+**O que o `dataCollection` não cobre (correção pós-review, CodeRabbit)**: ele filtra o que o SDK
+coleta, não o que o nosso código põe no evento à mão. O `ErrorBoundary` gravava
+`window.location.href` no contexto `errorInfo`, e esse contexto chegava ao Sentry com a busca.
+Conferido com o SDK 11.27.0 real, sem mock: `request.url` e os breadcrumbs de navegação saíram sem
+a query, o contexto saiu com ela. O campo foi removido, e não limpo: ele repetia o `request.url`,
+que o SDK já manda filtrado. Um teste do `ErrorBoundary` garante que o relatório não leva a busca.
+Regra para o futuro: dado posto à mão no Sentry (`setContext`, `setExtra`, `setTag`) não passa
+pelo `DATA_COLLECTION`.
 
 **Alternativas rejeitadas**:
 
