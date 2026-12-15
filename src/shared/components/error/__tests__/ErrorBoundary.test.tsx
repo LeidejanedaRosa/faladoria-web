@@ -1,8 +1,20 @@
 import { render, screen, userEvent } from '@/test/test-utils'
 
+import * as Sentry from '@sentry/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ErrorBoundary from '../ErrorBoundary'
+
+const scope = {
+  setTag: vi.fn(),
+  setContext: vi.fn(),
+  setLevel: vi.fn(),
+}
+
+vi.mock('@sentry/react', () => ({
+  withScope: vi.fn((callback: (s: typeof scope) => void) => callback(scope)),
+  captureException: vi.fn(),
+}))
 
 const ThrowingComponent = ({
   shouldThrow = false,
@@ -117,6 +129,35 @@ describe('ErrorBoundary', () => {
       )
 
       expect(onError).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('error report', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      window.history.replaceState({}, '', '/')
+    })
+
+    it('reports the error without the address search, which can hold a name or an e-mail', () => {
+      vi.stubEnv('PROD', true)
+      window.history.replaceState(
+        {},
+        '',
+        '/dashboard/equipe?busca=ana%40exemplo.com'
+      )
+
+      render(
+        <ErrorBoundary>
+          <ThrowingComponent shouldThrow />
+        </ErrorBoundary>
+      )
+
+      expect(Sentry.captureException).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Test error' })
+      )
+      const contexts = JSON.stringify(scope.setContext.mock.calls)
+      expect(contexts).not.toContain('busca')
+      expect(contexts).not.toContain('exemplo.com')
     })
   })
 
