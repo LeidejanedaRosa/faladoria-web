@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { initSentry } from '../sentry'
+import { DATA_COLLECTION, initSentry } from '../sentry'
 
 vi.mock('@sentry/react', () => ({
   init: vi.fn(),
@@ -201,6 +201,51 @@ describe('initSentry', () => {
       expect(integrationsOfInit()).not.toContain('replayIntegration')
       expect(Sentry.replayIntegration).not.toHaveBeenCalled()
       expect(integrationsOfInit()).toContain('browserTracingIntegration')
+    })
+  })
+
+  describe('data collection', () => {
+    it('sends the restrictive dataCollection to Sentry.init', () => {
+      vi.stubEnv('VITE_SENTRY_DSN', 'https://key@example.ingest.sentry.io/1')
+
+      initSentry()
+
+      expect(Sentry.init).toHaveBeenCalledWith(
+        expect.objectContaining({ dataCollection: DATA_COLLECTION })
+      )
+    })
+
+    it('keeps personal data in the browser: user, cookies, bodies and the address search', () => {
+      expect(DATA_COLLECTION.userInfo).toBe(false)
+      expect(DATA_COLLECTION.cookies).toBe(false)
+      expect(DATA_COLLECTION.httpBodies).toEqual([])
+      expect(DATA_COLLECTION.urlQueryParams).toBe(false)
+      expect(DATA_COLLECTION.stackFrameVariables).toBe(false)
+    })
+
+    it('strips identifying headers in both directions', () => {
+      const identifying = ['forwarded', '-ip', 'remote-', 'via', '-user']
+
+      for (const rule of [
+        DATA_COLLECTION.httpHeaders.request,
+        DATA_COLLECTION.httpHeaders.response,
+      ]) {
+        expect(rule.deny).toEqual(expect.arrayContaining(identifying))
+      }
+    })
+
+    it('turns no category fully on', () => {
+      const fullyOn: string[] = []
+      const walk = (value: unknown, path: string) => {
+        if (value === true) fullyOn.push(path)
+        else if (value && typeof value === 'object' && !Array.isArray(value))
+          for (const [key, inner] of Object.entries(value))
+            walk(inner, `${path}.${key}`)
+      }
+
+      walk(DATA_COLLECTION, '')
+
+      expect(fullyOn).toEqual([])
     })
   })
 })
