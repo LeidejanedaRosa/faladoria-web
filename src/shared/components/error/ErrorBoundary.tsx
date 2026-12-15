@@ -50,7 +50,6 @@ class ErrorBoundary extends React.Component<
           componentStack: errorInfo.componentStack,
           timestamp: new Date().toISOString(),
           userAgent: navigator.userAgent,
-          url: window.location.href,
         })
         scope.setLevel('error')
         Sentry.captureException(error)
