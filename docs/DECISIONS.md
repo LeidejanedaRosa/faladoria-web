@@ -6,6 +6,44 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-15 — Sentry 8 → 11 com a coleta de dados fechada em `DATA_COLLECTION`
+
+**Contexto**: o Sentry 11 trocou o `sendDefaultPii` pelo `dataCollection`, e o padrão passou a ser
+coletar: dados do usuário e IP, cookies, todos os corpos HTTP e os parâmetros da URL. No painel,
+os corpos das respostas trazem reclamações sobre a saúde de pessoas reais, e o endereço da Equipe
+e dos Gestores guarda a busca por nome ou e-mail (`useAccountFilters`). O PR do Dependabot (#120)
+só subia a versão: o CI passaria verde e a coleta começaria em produção sem ninguém ver.
+
+**Decisão**: `src/shared/lib/sentry.ts` exporta um `DATA_COLLECTION` com todas as categorias
+decididas e o passa ao `Sentry.init`. A base veio do template (DECISIONS dele, 2026-12-14), com uma
+diferença: aqui `urlQueryParams` é `false`, e não uma lista de chaves bloqueadas. O tipo
+`ExhaustiveDataCollection`, usado com `satisfies`, faz o type-check falhar quando uma versão nova
+do SDK trouxer uma categoria. Os testes cobrem a regra: `init` recebe o objeto, os dados pessoais
+ficam desligados e nenhuma categoria fica ligada por inteiro. O `@sentry/react` passou de
+`devDependencies` para `dependencies`, porque vai no bundle de produção.
+
+```
+categoria          template                      faladoria
+urlQueryParams     bloqueia chaves de IP/proxy   false: a URL vai sem a query (origem e caminho ficam)
+o resto            igual                         igual
+```
+
+**O que o `dataCollection` não cobre (correção pós-review, CodeRabbit)**: ele filtra o que o SDK
+coleta, não o que o nosso código põe no evento à mão. O `ErrorBoundary` gravava
+`window.location.href` no contexto `errorInfo`, e esse contexto chegava ao Sentry com a busca.
+Conferido com o SDK 11.27.0 real, sem mock: `request.url` e os breadcrumbs de navegação saíram sem
+a query, o contexto saiu com ela. O campo foi removido, e não limpo: ele repetia o `request.url`,
+que o SDK já manda filtrado. Um teste do `ErrorBoundary` garante que o relatório não leva a busca.
+Regra para o futuro: dado posto à mão no Sentry (`setContext`, `setExtra`, `setTag`) não passa
+pelo `DATA_COLLECTION`.
+
+**Alternativas rejeitadas**:
+
+- **Mergear o #120 como veio**: ligaria a coleta de corpos, cookies e da busca na URL.
+- **Bloquear só a chave da busca em `urlQueryParams`**: cada filtro novo com dado pessoal (as
+  Reclamações vão ter os seus) precisaria ser lembrado na lista, e o esquecimento vazaria em
+  silêncio. Perder estado e cidade do filtro no relatório de erro custa pouco.
+
 ## 2026-12-12 — `@commitlint` 20 → 21 e `lint-staged` 16 → 17, com Node mínimo 22.22.1
 
 **Contexto**: os dois ficaram travados de propósito quando o projeto ainda rodava em Node 20 (ver
