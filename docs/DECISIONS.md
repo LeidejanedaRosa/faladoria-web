@@ -88,6 +88,12 @@ Decisão: ficar na 17.7.0, com o gitleaks depois do `lint-staged`. O template pa
 coisas também (DECISIONS do template, 2026-12-12). Como conferir: ver `TROUBLESHOOTING.md`,
 "Commit levou um arquivo que não estava em stage".
 
+**2026-12-14:** saiu do `dependabot.yml` o `ignore` do `lint-staged` `>=17.6.0`, que vinha de
+antes desta decisão. Com o projeto já na 17.7, ele só barrava as versões seguintes, inclusive as
+correções de segurança, que ficariam sem PR automático. O template já tinha tirado o mesmo
+`ignore`. No mesmo dia, com a `feat/dashboard` mergeada na `main` (#115) e aposentada, ela saiu
+do ruleset "Proteger branches de integração", que voltou a valer só para a branch padrão.
+
 **Alternativas rejeitadas**:
 
 - **Continuar no `@commitlint` 20 e no `lint-staged` 16**: o motivo da trava (Node 20) não existe
