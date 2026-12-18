@@ -233,6 +233,43 @@ describe('ComplaintFile', () => {
       expect(await screen.findByText('Caso open')).toBeInTheDocument()
     })
 
+    it('keeps the loaded cases and the focus when the next page fails, and recovers on the same button', async () => {
+      const named = (id: string, title: string) =>
+        buildComplaint({
+          id,
+          curatedData: { title, city: 'Varginha', state: 'MG' },
+        })
+      stubApi()
+        .mockResolvedValueOnce(
+          jsonResponse({
+            complaints: [named('a', 'Recente')],
+            nextCursor: 'c2',
+          })
+        )
+        .mockResolvedValueOnce(apiErrorResponse(503))
+        .mockResolvedValueOnce(
+          jsonResponse({ complaints: [named('b', 'Antiga')] })
+        )
+      renderFile()
+      const loadMore = () =>
+        screen.getByRole('button', { name: 'Carregar mais' })
+      await screen.findByText('Recente')
+
+      await userEvent.click(loadMore())
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Não foi possível carregar mais reclamações. Tente de novo.'
+      )
+      expect(screen.getByText('Recente')).toBeInTheDocument()
+      expect(loadMore()).toHaveFocus()
+
+      await userEvent.click(loadMore())
+
+      expect(await screen.findByText('Antiga')).toBeInTheDocument()
+      expect(screen.getByText('Recente')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
     it('loads the older cases on request, and hides the button on the last page', async () => {
       const fetchMock = stubApi()
       fetchMock
