@@ -89,7 +89,14 @@ src/
 │   │   ├── utils/         # describeAction (text + outcome, target names), groupByDay (Brasília time)
 │   │   ├── useStaffActions.ts  # Infinite query by cursor
 │   │   └── index.ts       # Public API (ActionHistory, TargetNames): the caller hands in the names of accounts and cities
-│   └── complaints/, notifications/   # future: one feature per API domain
+│   ├── complaints/        # Complaints file on the panel home: one folder tab per status group, the open folder's list (GET /api/complaints)
+│   │   ├── components/    # ComplaintFile (tabs + panel; gets the viewer and counts as props), StatusTabs (folder tabs, scroll to the open one), ComplaintList, ComplaintItem, ComplaintStatusBadge
+│   │   ├── data/          # complaintsContent, statusGroups (which statuses each folder holds; the manager's folders)
+│   │   ├── hooks/         # useComplaints (cursor pages per folder), useStatusTab (?situacao= in the address)
+│   │   ├── services/      # /api/complaints
+│   │   ├── utils/         # describeComplaint (title, place, assignee), formatReceivedAt (Brasília time)
+│   │   └── index.ts       # Public API (ComplaintFile)
+│   └── notifications/     # future: one feature per API domain
 └── shared/
     ├── components/
     │   ├── ui/            # Reusable UI (icons, AccessibleLink, WhatsAppCTA, Button, TextField, PasswordField, SelectField, Combobox, ConfirmDialog, Drawer, Tabs, FormAlert, StatusMessage, LoadError)
