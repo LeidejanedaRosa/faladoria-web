@@ -1,6 +1,6 @@
 import { TEAM_COUNTS } from '@/test/fixtures/complaintCounts'
 import { buildSessionUser } from '@/test/fixtures/session'
-import { jsonResponse, stubApi } from '@/test/mockFetch'
+import { jsonResponse, routeApi, stubApi } from '@/test/mockFetch'
 import { createQueryWrapper } from '@/test/queryClient'
 
 import type { SessionUser } from '@features/auth/services/authApi'
@@ -22,6 +22,16 @@ const renderHome = (user: SessionUser) =>
     { wrapper: createQueryWrapper() }
   )
 
+/** The two routes the home asks for: the numbers and the open folder's cases. */
+const stubHomeApi = () => {
+  const fetchMock = stubApi()
+  routeApi(fetchMock, {
+    '/api/complaints/counts': () => jsonResponse(TEAM_COUNTS),
+    '/api/complaints': () => jsonResponse({ complaints: [] }),
+  })
+  return fetchMock
+}
+
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
@@ -29,7 +39,7 @@ afterEach(() => {
 
 describe('PanelHomePage', () => {
   it('greets by first name and states role and cities', () => {
-    stubApi().mockResolvedValue(jsonResponse(TEAM_COUNTS))
+    stubHomeApi()
 
     renderHome(
       buildSessionUser({
@@ -50,7 +60,7 @@ describe('PanelHomePage', () => {
   })
 
   it('says the administration sees every city', () => {
-    stubApi().mockResolvedValue(jsonResponse(TEAM_COUNTS))
+    stubHomeApi()
 
     renderHome(buildSessionUser({ role: 'admin', assignedCities: [] }))
 
@@ -71,8 +81,38 @@ describe('PanelHomePage', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('shows the team their inbox and the complaints file, with the totals on the tabs', async () => {
+    stubHomeApi()
+
+    renderHome(buildSessionUser({ role: 'assistant' }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'O que precisa de você' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Reclamações por situação' })
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('tab', { name: 'Em aberto 2 casos' })
+    ).toBeInTheDocument()
+  })
+
+  it('shows the manager the file without the team inbox, and no placeholder for it', async () => {
+    stubHomeApi()
+
+    renderHome(buildSessionUser({ role: 'manager' }))
+
+    expect(screen.queryByText('Carregando os números…')).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole('tab', { name: 'Em análise 3 casos' })
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'O que precisa de você' })
+    ).not.toBeInTheDocument()
+  })
+
   it('keeps the page out of search engines', () => {
-    stubApi().mockResolvedValue(jsonResponse(TEAM_COUNTS))
+    stubHomeApi()
 
     renderHome(buildSessionUser())
 
