@@ -1,11 +1,61 @@
 import { ROLE_LABELS } from '@features/auth'
+import { ComplaintFile } from '@features/complaints'
+import { LoadError } from '@shared/components/ui'
 import { useDocumentMeta } from '@shared/hooks/useDocumentMeta'
+import { useRecoveryFocus } from '@shared/hooks/useRecoveryFocus'
 
 import { ComplaintCounts } from '../components/ComplaintCounts'
 import { PANEL_CONTENT } from '../data/panelContent'
-import { usePanelUser } from '../hooks/usePanelUser'
+import { useComplaintCounts } from '../hooks/useComplaintCounts'
+import { type PanelOutletContext, usePanelUser } from '../hooks/usePanelUser'
 
 const { home } = PANEL_CONTENT
+
+/**
+ * The manager has no inbox: the tab totals are all their numbers. When those fail, the notice goes
+ * above the file, and the list below keeps working.
+ */
+const ManagerComplaints = ({ user }: PanelOutletContext) => {
+  const { data: counts, isError, refetch } = useComplaintCounts()
+  const { targetRef, isRetrying, retry } =
+    useRecoveryFocus<HTMLDivElement>(refetch)
+
+  return (
+    <div
+      ref={targetRef}
+      tabIndex={-1}
+      className='flex flex-col gap-4 focus:outline-none'
+    >
+      {(isRetrying || isError) && (
+        <LoadError
+          message={home.loadError}
+          isRetrying={isRetrying}
+          onRetry={() => void retry()}
+        />
+      )}
+      <ComplaintFile viewer={user} countsByStatus={counts?.byStatus} />
+    </div>
+  )
+}
+
+const TeamComplaints = ({ user }: PanelOutletContext) => {
+  const { data: counts } = useComplaintCounts()
+
+  return (
+    <>
+      <ComplaintCounts />
+      <ComplaintFile viewer={user} countsByStatus={counts?.byStatus} />
+    </>
+  )
+}
+
+/** Mounted only for someone with a city, so the counts are asked for only then. */
+const HomeComplaints = ({ user }: PanelOutletContext) =>
+  user.role === 'manager' ? (
+    <ManagerComplaints user={user} />
+  ) : (
+    <TeamComplaints user={user} />
+  )
 
 export const PanelHomePage = () => {
   const user = usePanelUser()
@@ -39,7 +89,7 @@ export const PanelHomePage = () => {
           {home.noCities}
         </p>
       ) : (
-        <ComplaintCounts />
+        <HomeComplaints user={user} />
       )}
     </div>
   )

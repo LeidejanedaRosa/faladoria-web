@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
+import { mockComplaintsList } from '../helpers/complaintsApi'
 import { E2E_API_URL } from '../helpers/publicBoardApi'
 
 const PANEL = '/dashboard'
@@ -69,6 +70,7 @@ const mockPanelApi = async (
     current = signInAs
     return route.fulfill({ json: { user: signInAs } })
   })
+  await mockComplaintsList(page, { asManager: signedInAs?.role === 'manager' })
   await page.route(`${E2E_API_URL}/api/complaints/counts`, route => {
     if (countsStatus === 401) {
       current = null
@@ -140,7 +142,7 @@ test.describe('Panel shell', () => {
         await mockPanelApi(page, { signedInAs: user(role) })
         await page.goto(PANEL, { waitUntil: 'domcontentloaded' })
         await expect(
-          page.getByRole('heading', { name: 'Reclamações por status' })
+          page.getByRole('heading', { name: 'Reclamações por situação' })
         ).toBeVisible()
 
         const results = await new AxeBuilder({ page })

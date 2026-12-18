@@ -4,6 +4,24 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## `toBeHidden()` falha num texto `sr-only`
+
+**Data**: 2026-12-18
+
+**Sintoma**: no E2E da lista de reclamações, `expect(rótulo).toBeHidden()` falhou com "Received:
+visible" para um `<dt class="lg:sr-only">` no desktop, onde o texto não aparece na tela.
+
+**Causa raiz**: para o Playwright, visível é ter caixa não vazia e não estar com
+`visibility: hidden`. O `sr-only` deixa o elemento com 1×1 px, de propósito, para o leitor de tela
+continuar lendo. Para o Playwright, isso é visível.
+
+**Solução**: não usar visibilidade para provar que um texto só existe para leitor de tela. Testar o
+que muda para quem enxerga: no desktop, o cabeçalho de colunas (`hidden lg:grid`) aparece acima do
+primeiro item; no celular, ele some e o rótulo de cada valor aparece. Para o leitor de tela, usar a
+árvore de acessibilidade (`getByRole`, `toHaveAccessibleName`).
+
+---
+
 ## Commit levou um arquivo que não estava em stage
 
 **Data**: 2026-12-12

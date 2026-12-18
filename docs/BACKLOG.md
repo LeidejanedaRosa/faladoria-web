@@ -11,6 +11,28 @@ Nenhuma no momento.
 
 ## Trabalho planejado
 
+- **Reclamações: próximas fatias**, na ordem. A lista por situação já existe (DECISIONS,
+  2026-12-18).
+  1. **Gaveta da reclamação** com endereço próprio, abas Resumo / Conversa / Tratar / Histórico
+     (Histórico só para a admin). Abrir marca como lida (`POST /api/complaints/read`).
+  2. **Filtros** Estado → Cidade (F269) → Pessoa (`assignedTo`) → busca, no endereço como nas
+     contas.
+  3. **Tratar**: classificar com os catálogos de categorias e locais, e mudar a situação (F273).
+  4. **Configurações** de categorias e locais de ocorrência.
+  5. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
+     `/api/occurrence-places/*`, `/api/complaints/update-curated-data`.
+  - **Quando o F274 entrar na `main` do backend**, o gestor também recebe `isUnread` (novidade no
+    caso, não mensagem) e `unread` nos números. O selo dele precisa de outro texto ("Novidade"), e o
+    tipo `ManagerComplaintCounts` ganha `unread`.
+  - **Aba aberta fora da tela quando a largura muda** (achado do CodeRabbit, adiado). As abas só
+    recalculam o `scrollLeft` quando a aba aberta ou os números mudam. Exemplo: celular deitado
+    com "Encerradas" aberta, depois de pé. Conserto: um `ResizeObserver` na barra, que o jsdom não
+    tem (o teste precisa simular). Raro, e a pessoa ainda chega lá arrastando ou pelas setas.
+
+- **`break-words` → `wrap-break-word`** (chore, sem data). O Tailwind 4 passou a chamar a classe
+  assim; o visual é o mesmo. Trocar de uma vez nos quatro usos (`Drawer`, `AccountItem` ×2,
+  `ComplaintItem`), para o projeto não ficar com as duas formas.
+
 - **Visual delicado nos controles do painel** (branch própria, depois do drawer). O protótipo
   aprovado pede, no desktop, texto de 14px e controles de 38 a 40px. As abas do drawer já seguem
   isso, mas os campos compartilhados (`TextField`, `PasswordField`, `SelectField`, `Combobox`,
