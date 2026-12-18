@@ -47,6 +47,8 @@ aprovado em 2026-11-05: abas em forma de pasta, uma por situação, e a lista da
   sempre, e o teste "não pede zeros" pegou.
 - **Se os totais falham para o gestor**, o aviso com "Tentar de novo" fica acima da pasta e a lista
   continua. Na equipe, quem avisa é o bloco dos cartões de ação, para não haver dois avisos.
+- **Se "Carregar mais" falha**, as reclamações já carregadas ficam, com o aviso acima do botão. O
+  mesmo botão carrega e tenta de novo: ele não sai da tela, então o foco não se perde.
 - **Foco do teclado**: o painel da aba recebe foco (as reclamações são só texto, e o Tab o pulava),
   e "Carregar mais" leva à primeira reclamação nova. Essa regra era do histórico de ações; com
   dois usos, virou `shared/hooks/useLoadMoreFocus`.
