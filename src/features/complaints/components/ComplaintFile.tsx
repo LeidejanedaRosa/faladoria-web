@@ -70,10 +70,13 @@ export const ComplaintFile = ({
         />
         <div
           role='tabpanel'
+          // The cases are plain text: without this, Tab would skip the folder's content.
+          tabIndex={0}
           id={panelId}
           aria-labelledby={tabId(active)}
           className={cn(
             'overflow-hidden rounded-2xl bg-white shadow-sm',
+            'focus-visible:outline-purple-medium focus-visible:outline-2 focus-visible:outline-offset-2',
             // The first folder sits flush with the panel's left edge.
             isFirst && 'rounded-tl-none'
           )}

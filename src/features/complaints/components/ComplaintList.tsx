@@ -1,4 +1,5 @@
 import { Button, LoadError } from '@shared/components/ui'
+import { useLoadMoreFocus } from '@shared/hooks/useLoadMoreFocus'
 import { useRecoveryFocus } from '@shared/hooks/useRecoveryFocus'
 import { cn } from '@shared/utils/cn'
 
@@ -23,6 +24,22 @@ const ListSkeleton = () => (
   </output>
 )
 
+/** Desktop only, and only for the eye: each value already carries its label. */
+const ListHeader = ({ isManager }: { isManager: boolean }) => (
+  <div
+    aria-hidden='true'
+    className={cn(
+      'hidden bg-slate-50 px-5 py-2.5 text-sm font-semibold text-slate-600',
+      COMPLAINT_COLUMNS
+    )}
+  >
+    <span>{columns.complaint}</span>
+    <span>{columns.city}</span>
+    <span>{isManager ? columns.sentBy : columns.assignee}</span>
+    <span>{columns.receivedAt}</span>
+  </div>
+)
+
 interface ComplaintListProps {
   group: StatusGroup
   viewerId: string
@@ -39,6 +56,13 @@ export const ComplaintList = ({
   const { targetRef, isRetrying, retry } = useRecoveryFocus<HTMLDivElement>(
     query.refetch
   )
+  const { isFetchingNextPage, hasNextPage } = query
+  const complaints = query.data?.pages.flatMap(page => page.complaints) ?? []
+  const { listRef, onLoadMore } = useLoadMoreFocus<HTMLUListElement>({
+    count: complaints.length,
+    isFetchingNextPage,
+    hasNextPage,
+  })
 
   if (isRetrying || query.isError) {
     return (
@@ -53,7 +77,10 @@ export const ComplaintList = ({
   }
   if (query.isPending) return <ListSkeleton />
 
-  const complaints = query.data.pages.flatMap(page => page.complaints)
+  const loadMore = () => {
+    onLoadMore(complaints.length)
+    void query.fetchNextPage()
+  }
 
   return (
     <div ref={targetRef} tabIndex={-1} className='focus:outline-none'>
@@ -63,19 +90,8 @@ export const ComplaintList = ({
         </p>
       ) : (
         <>
-          <div
-            aria-hidden='true'
-            className={cn(
-              'hidden bg-slate-50 px-5 py-2.5 text-sm font-semibold text-slate-600',
-              COMPLAINT_COLUMNS
-            )}
-          >
-            <span>{columns.complaint}</span>
-            <span>{columns.city}</span>
-            <span>{isManager ? columns.sentBy : columns.assignee}</span>
-            <span>{columns.receivedAt}</span>
-          </div>
-          <ul>
+          <ListHeader isManager={isManager} />
+          <ul ref={listRef} tabIndex={-1} className='focus:outline-none'>
             {complaints.map(complaint => (
               <ComplaintItem
                 key={complaint.id}
@@ -86,13 +102,13 @@ export const ComplaintList = ({
               />
             ))}
           </ul>
-          {query.hasNextPage && (
+          {hasNextPage && (
             <div className='border-t border-slate-100 p-4 sm:px-5'>
               <Button
                 variant='secondary'
-                isLoading={query.isFetchingNextPage}
+                isLoading={isFetchingNextPage}
                 loadingText={content.loadingMore}
-                onClick={() => void query.fetchNextPage()}
+                onClick={loadMore}
               >
                 {content.loadMore}
               </Button>

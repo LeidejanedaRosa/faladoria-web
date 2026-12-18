@@ -72,8 +72,11 @@ export const ComplaintItem = ({
   showStatus,
 }: ComplaintItemProps) => {
   return (
+    // tabIndex -1: "load more" sends focus to the first new case. The ring shows where it landed.
     <li
+      tabIndex={-1}
       className={cn(
+        'focus-visible:outline-purple-medium focus-visible:outline-2 focus-visible:-outline-offset-2',
         'flex flex-col gap-3 border-b border-slate-100 p-4 last:border-b-0 sm:px-5',
         COMPLAINT_COLUMNS
       )}
@@ -83,7 +86,7 @@ export const ComplaintItem = ({
         isManager={isManager}
         showStatus={showStatus}
       />
-      <dl className='flex flex-col gap-2 lg:col-span-3 lg:grid lg:grid-cols-subgrid lg:items-center'>
+      <dl className='flex flex-col gap-2 lg:col-span-3 lg:grid lg:grid-cols-subgrid lg:items-center lg:gap-4'>
         <div className='flex items-baseline gap-2 lg:block'>
           <dt className='text-sm text-slate-600 lg:sr-only'>{columns.city}:</dt>
           <dd className='text-base text-slate-800'>{placeOf(complaint)}</dd>
