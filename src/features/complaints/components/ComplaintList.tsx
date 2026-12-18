@@ -40,6 +40,31 @@ const ListHeader = ({ isManager }: { isManager: boolean }) => (
   </div>
 )
 
+interface LoadMoreProps {
+  hasFailed: boolean
+  isLoading: boolean
+  onLoadMore: () => void
+}
+
+/** The same button loads and retries, so it never leaves and keeps the focus when a page fails. */
+const LoadMore = ({ hasFailed, isLoading, onLoadMore }: LoadMoreProps) => (
+  <div className='flex flex-col items-start gap-3 border-t border-slate-100 p-4 sm:px-5'>
+    {hasFailed && !isLoading && (
+      <p role='alert' className='text-base text-red-800'>
+        {content.loadMoreError}
+      </p>
+    )}
+    <Button
+      variant='secondary'
+      isLoading={isLoading}
+      loadingText={content.loadingMore}
+      onClick={onLoadMore}
+    >
+      {content.loadMore}
+    </Button>
+  </div>
+)
+
 interface ComplaintListProps {
   group: StatusGroup
   viewerId: string
@@ -64,7 +89,8 @@ export const ComplaintList = ({
     hasNextPage,
   })
 
-  if (isRetrying || query.isError) {
+  // A failed next page keeps the cases already on screen: LoadMore says it, next to the button.
+  if (isRetrying || (query.isError && !query.isFetchNextPageError)) {
     return (
       <div className='p-5'>
         <LoadError
@@ -103,16 +129,11 @@ export const ComplaintList = ({
             ))}
           </ul>
           {hasNextPage && (
-            <div className='border-t border-slate-100 p-4 sm:px-5'>
-              <Button
-                variant='secondary'
-                isLoading={isFetchingNextPage}
-                loadingText={content.loadingMore}
-                onClick={loadMore}
-              >
-                {content.loadMore}
-              </Button>
-            </div>
+            <LoadMore
+              hasFailed={query.isFetchNextPageError}
+              isLoading={isFetchingNextPage}
+              onLoadMore={loadMore}
+            />
           )}
         </>
       )}

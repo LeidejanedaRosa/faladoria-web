@@ -30,6 +30,7 @@ export const COMPLAINTS_CONTENT = {
   empty: 'Nenhuma reclamação nesta pasta.',
   loading: 'Carregando as reclamações',
   loadError: 'Não foi possível carregar as reclamações agora.',
+  loadMoreError: 'Não foi possível carregar mais reclamações. Tente de novo.',
   loadMore: 'Carregar mais',
   loadingMore: 'Carregando mais reclamações',
 } as const
