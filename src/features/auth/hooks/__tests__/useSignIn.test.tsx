@@ -15,6 +15,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SESSION_QUERY_KEY, useSession } from '../useSession'
 import { useSignIn } from '../useSignIn'
 
+const OTHER_KEY = ['complaints', 'list']
+
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
@@ -68,6 +70,26 @@ describe('useSignIn', () => {
       email: user.email,
       password: 'segredo',
     })
+  })
+
+  it("drops the previous person's cached answers before letting the next one in", async () => {
+    const user = buildSessionUser()
+    routeApi(stubApi(), {
+      '/api/auth/sign-in/email': () => jsonResponse({ user }),
+      '/api/auth/get-session': () => jsonResponse(buildSession()),
+    })
+    const client = createTestQueryClient()
+    // The session expired by itself: nobody signed out, so nothing cleared the cache.
+    client.setQueryData(OTHER_KEY, ['caso de outra pessoa'])
+    const { result } = renderHook(() => useSignIn(), {
+      wrapper: createQueryWrapper(client),
+    })
+
+    await act(() =>
+      result.current.mutateAsync({ email: user.email, password: 'segredo' })
+    )
+
+    expect(client.getQueryData(OTHER_KEY)).toBeUndefined()
   })
 
   it('exposes the API error with its code', async () => {
