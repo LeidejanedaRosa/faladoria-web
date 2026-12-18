@@ -96,7 +96,7 @@ export const StatusTabs = ({
       ref={listRef}
       role='tablist'
       aria-label={COMPLAINTS_CONTENT.tabsLabel}
-      className='relative flex [scrollbar-width:none] overflow-x-auto'
+      className='relative flex scrollbar-none overflow-x-auto'
     >
       {groups.map((group, index) => {
         const isActive = group === active
