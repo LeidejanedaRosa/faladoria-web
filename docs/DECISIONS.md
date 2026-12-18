@@ -45,6 +45,11 @@ aprovado em 2026-11-05: abas em forma de pasta, uma por situação, e a lista da
 - **O gestor não monta os cartões de ação**: antes, o esqueleto de 4 cartões aparecia e sumia
   (salto de layout). Os números só são pedidos para quem tem cidade; o primeiro rascunho os pedia
   sempre, e o teste "não pede zeros" pegou.
+- **Se os totais falham para o gestor**, o aviso com "Tentar de novo" fica acima da pasta e a lista
+  continua. Na equipe, quem avisa é o bloco dos cartões de ação, para não haver dois avisos.
+- **Foco do teclado**: o painel da aba recebe foco (as reclamações são só texto, e o Tab o pulava),
+  e "Carregar mais" leva à primeira reclamação nova. Essa regra era do histórico de ações; com
+  dois usos, virou `shared/hooks/useLoadMoreFocus`.
 - **`ComplaintFile` recebe a pessoa e os totais por props**: `complaints` não importa o `panel`, e
   o `panel` usa `complaints` pelo `index.ts`. Assim não há ciclo entre as duas features.
 
