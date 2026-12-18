@@ -152,6 +152,28 @@ test.describe('Complaints list', () => {
       await expect(page).toHaveURL(/situacao=encerradas/)
     })
 
+    test('should keep keyboard focus in the folder: panel, then the first case loaded', async ({
+      page,
+      browserName,
+    }) => {
+      await mockApis(page, 'admin', { pageSize: 1 })
+      await open(page, '/dashboard?situacao=em-analise')
+      await expect(panel(page).getByRole('listitem')).toHaveCount(1)
+
+      await tab(page, 'Em análise').focus()
+      await page.keyboard.press('Tab')
+      await expect(panel(page)).toBeFocused()
+
+      // Safari's Tab skips buttons by default, so there the button gets focus directly.
+      const loadMore = page.getByRole('button', { name: 'Carregar mais' })
+      if (browserName === 'webkit') await loadMore.focus()
+      else await page.keyboard.press('Tab')
+      await expect(loadMore).toBeFocused()
+      await page.keyboard.press('Enter')
+
+      await expect(panel(page).getByRole('listitem').nth(1)).toBeFocused()
+    })
+
     test('should name each tab with its total for screen readers', async ({
       page,
     }) => {
@@ -197,7 +219,10 @@ test.describe('Complaints list', () => {
       await mockApis(page)
       await open(page, '/dashboard?situacao=em-analise')
 
-      const [first, second] = await panel(page).getByRole('listitem').all()
+      const rows = panel(page).getByRole('listitem')
+      // The panel is on screen before its list: wait for the rows before measuring them.
+      await expect(rows).toHaveCount(2)
+      const first = rows.first()
       const firstBox = await first.boundingBox()
       const city = await first.getByText('Varginha/MG').boundingBox()
       const title = await first
@@ -205,10 +230,20 @@ test.describe('Complaints list', () => {
         .boundingBox()
       expect(city!.x).toBeGreaterThan(title!.x + title!.width)
       expect(firstBox!.height).toBeLessThan(120)
-      await expect(second).toBeVisible()
       const header = panel(page).getByText('Recebida', { exact: true })
       await expect(header).toBeVisible()
       expect((await header.boundingBox())!.y).toBeLessThan(firstBox!.y)
+
+      for (const [title, value] of [
+        ['Cidade', first.getByText('Varginha/MG')],
+        ['Responsável', first.getByRole('definition').nth(1)],
+        ['Recebida', first.getByRole('definition').nth(2)],
+      ] as const) {
+        const heading = panel(page).getByText(title, { exact: true })
+        const offset =
+          (await heading.boundingBox())!.x - (await value.boundingBox())!.x
+        expect(Math.abs(offset), `${title} lines up`).toBeLessThan(1)
+      }
     })
 
     test('should stack each case as a card with visible labels on the phone', async ({
