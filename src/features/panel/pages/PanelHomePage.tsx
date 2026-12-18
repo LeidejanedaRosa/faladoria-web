@@ -1,11 +1,26 @@
 import { ROLE_LABELS } from '@features/auth'
+import { ComplaintFile } from '@features/complaints'
 import { useDocumentMeta } from '@shared/hooks/useDocumentMeta'
 
 import { ComplaintCounts } from '../components/ComplaintCounts'
 import { PANEL_CONTENT } from '../data/panelContent'
-import { usePanelUser } from '../hooks/usePanelUser'
+import { useComplaintCounts } from '../hooks/useComplaintCounts'
+import { type PanelOutletContext, usePanelUser } from '../hooks/usePanelUser'
 
 const { home } = PANEL_CONTENT
+
+/** Mounted only for someone with a city, so the counts are asked for only then. */
+const HomeComplaints = ({ user }: PanelOutletContext) => {
+  const { data: counts } = useComplaintCounts()
+
+  return (
+    <>
+      {/* The manager has no inbox: the tab totals are all their numbers. */}
+      {user.role !== 'manager' && <ComplaintCounts />}
+      <ComplaintFile viewer={user} countsByStatus={counts?.byStatus} />
+    </>
+  )
+}
 
 export const PanelHomePage = () => {
   const user = usePanelUser()
@@ -39,7 +54,7 @@ export const PanelHomePage = () => {
           {home.noCities}
         </p>
       ) : (
-        <ComplaintCounts />
+        <HomeComplaints user={user} />
       )}
     </div>
   )

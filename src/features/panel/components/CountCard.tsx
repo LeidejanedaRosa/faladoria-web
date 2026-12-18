@@ -1,5 +1,8 @@
 import { cn } from '@shared/utils/cn'
 
+/** Two per row from the phone up, four on wide screens: the skeleton uses it too, so nothing jumps. */
+export const COUNT_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4'
+
 interface CountCardProps {
   label: string
   value: number
@@ -16,7 +19,7 @@ export const CountCard = ({
 }: CountCardProps) => (
   <div
     className={cn(
-      'flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-5',
+      'flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-4 sm:p-5',
       isHighlighted && 'border-t-purple-dark border-t-4'
     )}
   >

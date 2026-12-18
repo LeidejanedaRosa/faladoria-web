@@ -38,7 +38,6 @@ export const PANEL_CONTENT = {
     noCities:
       'Você ainda não tem cidade atribuída, por isso não vê nenhuma reclamação. Peça à administradora da Faladoria para incluir a sua cidade.',
     actionHeading: 'O que precisa de você',
-    statusHeading: 'Reclamações por status',
     loading: 'Carregando os números…',
     loadError: 'Não foi possível carregar os números agora.',
     actionCards: {
@@ -58,12 +57,6 @@ export const PANEL_CONTENT = {
         label: 'Sem responsável',
         hint: 'Em andamento, sem ninguém cuidando',
       },
-    },
-    statuses: {
-      inReview: 'Em análise',
-      inProgress: 'Em andamento',
-      unresolved: 'Sem solução (ainda)',
-      resolved: 'Resolvidas',
     },
   },
 } as const
