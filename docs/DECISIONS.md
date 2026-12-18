@@ -6,6 +6,29 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-18 — Todo login limpa o cache da pessoa anterior
+
+**Contexto**: o cache do TanStack Query não sabe de quem é cada resposta. O botão "Sair" já limpava
+tudo, mas uma sessão que expira sozinha não passa por ele:
+
+```
+Sair              → cache limpo                                  → outra pessoa entra ✅
+Sessão expirada   → login, com o cache da pessoa anterior        → outra pessoa entra ⚠️
+                    ainda na memória da aba                        e vê os dados por um instante
+```
+
+**Decisão**: `renewSession` (`features/auth/utils`) apaga todas as consultas, menos a da sessão, e
+relê a sessão. É usada nos dois lugares que fazem login: `useSignIn` e `useChangePassword` (que
+entra com a senha atual quando a troca começa sem sessão).
+
+**Alternativas rejeitadas**:
+
+- Pôr o id da pessoa na chave de cada consulta: depende de ninguém esquecer na próxima.
+- `queryClient.clear()` também no login: apaga a consulta da sessão, que a tela está observando, e
+  a releitura seguinte não encontra o que atualizar.
+
+---
+
 ## 2026-12-18 — Alerta crítico no Vite: 6.4.5 → 6.4.6
 
 **Contexto**: o `pnpm audit --audit-level high` do CI ficou vermelho sem mudança de dependência. O

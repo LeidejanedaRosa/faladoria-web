@@ -6,7 +6,7 @@ import {
   routeApi,
   stubApi,
 } from '@/test/mockFetch'
-import { createQueryWrapper } from '@/test/queryClient'
+import { createQueryWrapper, createTestQueryClient } from '@/test/queryClient'
 
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useChangePassword } from '../useChangePassword'
 
 const user = buildSessionUser()
+const OTHER_KEY = ['complaints', 'list']
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -73,6 +74,31 @@ describe('useChangePassword', () => {
       email: user.email,
       password: 'antiga',
     })
+  })
+
+  it("drops the previous person's cached answers, even when only the sign-in worked", async () => {
+    routeApi(stubApi(), {
+      '/api/auth/sign-in/email': () => jsonResponse({ user }),
+      '/api/auth/change-password': () => apiErrorResponse(500),
+      '/api/auth/get-session': () => jsonResponse(buildSession()),
+    })
+    const client = createTestQueryClient()
+    client.setQueryData(OTHER_KEY, ['caso de outra pessoa'])
+    const { result } = renderHook(() => useChangePassword(), {
+      wrapper: createQueryWrapper(client),
+    })
+
+    await act(() =>
+      result.current
+        .mutateAsync({
+          email: user.email,
+          currentPassword: 'antiga',
+          newPassword: 'nova-senha',
+        })
+        .catch(() => undefined)
+    )
+
+    expect(client.getQueryData(OTHER_KEY)).toBeUndefined()
   })
 
   it('does not try to change when the sign-in fails', async () => {
