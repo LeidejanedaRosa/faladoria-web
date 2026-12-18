@@ -55,7 +55,7 @@ src/
 │   │   ├── pages/         # AuthPage (one page, two modes)
 │   │   ├── schemas/       # Zod schemas for the forms
 │   │   ├── services/      # Calls to /api/auth/*
-│   │   └── utils/         # authErrorMessage (API code → Portuguese text), returnPath
+│   │   └── utils/         # authErrorMessage (API code → Portuguese text), renewSession (clears the cache on sign-in), returnPath
 │   ├── panel/             # Panel shell (layout, menu) and home page (/dashboard)
 │   │   ├── components/    # PanelLayout, PanelHeader (person badge), PanelSidebar (logo, nav, sign out; sidebar and phone menu), PanelNav (main + settings groups), PanelMobileMenu, PanelFoldersLayout (parent route: admin's folders + page), PanelFolders, ComplaintCounts, RequireRole
 │   │   ├── data/          # panelContent (copy)
