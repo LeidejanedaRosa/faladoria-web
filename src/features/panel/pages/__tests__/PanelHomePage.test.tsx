@@ -1,10 +1,17 @@
 import { TEAM_COUNTS } from '@/test/fixtures/complaintCounts'
+import { buildComplaint } from '@/test/fixtures/complaints'
 import { buildSessionUser } from '@/test/fixtures/session'
-import { jsonResponse, routeApi, stubApi } from '@/test/mockFetch'
+import {
+  apiErrorResponse,
+  jsonResponse,
+  routeApi,
+  stubApi,
+} from '@/test/mockFetch'
 import { createQueryWrapper } from '@/test/queryClient'
 
 import type { SessionUser } from '@features/auth/services/authApi'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -109,6 +116,54 @@ describe('PanelHomePage', () => {
     expect(
       screen.queryByRole('heading', { name: 'O que precisa de você' })
     ).not.toBeInTheDocument()
+  })
+
+  it('tells the manager the totals failed, keeps the list working, and recovers on retry', async () => {
+    let countsFail = true
+    routeApi(stubApi(), {
+      '/api/complaints/counts': () =>
+        countsFail ? apiErrorResponse(503) : jsonResponse(TEAM_COUNTS),
+      '/api/complaints': () =>
+        jsonResponse({
+          complaints: [
+            buildComplaint({
+              curatedData: {
+                title: 'Falta de pediatra',
+                city: 'Varginha',
+                state: 'MG',
+              },
+            }),
+          ],
+        }),
+    })
+    renderHome(buildSessionUser({ role: 'manager' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar os números agora.'
+    )
+    expect(await screen.findByText('Falta de pediatra')).toBeInTheDocument()
+
+    countsFail = false
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Tentar de novo' })
+    )
+
+    const tab = await screen.findByRole('tab', { name: 'Em análise 3 casos' })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    // The retry button is gone: focus waits on the block that holds the file.
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement).toContainElement(tab)
+  })
+
+  it('shows the team a single notice when the totals fail', async () => {
+    routeApi(stubApi(), {
+      '/api/complaints/counts': () => apiErrorResponse(503),
+      '/api/complaints': () => jsonResponse({ complaints: [] }),
+    })
+
+    renderHome(buildSessionUser({ role: 'assistant' }))
+
+    expect(await screen.findAllByRole('alert')).toHaveLength(1)
   })
 
   it('keeps the page out of search engines', () => {

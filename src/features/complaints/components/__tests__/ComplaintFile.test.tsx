@@ -172,6 +172,18 @@ describe('ComplaintFile', () => {
     })
   })
 
+  it('lets Tab reach an empty folder, right after its tab', async () => {
+    stubApi().mockResolvedValue(jsonResponse({ complaints: [] }))
+    renderFile()
+    await screen.findByText('Nenhuma reclamação nesta pasta.')
+    const user = userEvent.setup()
+
+    await user.tab()
+    await user.tab()
+
+    expect(screen.getByRole('tabpanel')).toHaveFocus()
+  })
+
   describe('list', () => {
     it('names each case status only in a folder that holds more than one', async () => {
       answerByStatus(stubApi())
@@ -263,6 +275,8 @@ describe('ComplaintFile', () => {
           screen.queryByRole('button', { name: 'Carregar mais' })
         ).not.toBeInTheDocument()
       )
+      // The button left with the last page: focus must not fall back to the top of the page.
+      expect(screen.getByText('Antiga').closest('li')).toHaveFocus()
     })
   })
 })
