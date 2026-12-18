@@ -6,6 +6,29 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-18 — Alerta crítico no Vite: 6.4.5 → 6.4.6
+
+**Contexto**: o `pnpm audit --audit-level high` do CI ficou vermelho sem mudança de dependência. O
+aviso GHSA-p4f5-76q4-ffq7 (crítico) saiu em 2026-12-16: um pedido HTTP ao servidor de
+desenvolvimento pode executar código na máquina, quando ele está aberto para a rede. É o nosso
+caso, porque o `vite.config.ts` usa `server.host: true`. O site em produção não é afetado: lá vão
+só os arquivos estáticos do build.
+
+**Decisão**: `vite` `^6.4.6`, a primeira versão corrigida da linha 6. O `pnpm update` também
+re-resolveu o `rollup` (4.71.1) e o `postcss` (8.5.35), dependências do próprio Vite.
+
+**Alternativas rejeitadas**:
+
+- Ignorar o aviso no CI por ser ferramenta de desenvolvimento: a máquina de quem desenvolve é
+  justamente o alvo.
+- Subir para o Vite 8: mudança de versão principal, com revisão própria. Não cabe numa correção
+  de segurança que bloqueia os outros PRs.
+
+**Pendente**: dois avisos moderados do `semver`, que chega por ferramentas de desenvolvimento. O
+CI só barra os altos e críticos.
+
+---
+
 ## 2026-12-15 — Sentry 8 → 11 com a coleta de dados fechada em `DATA_COLLECTION`
 
 **Contexto**: o Sentry 11 trocou o `sendDefaultPii` pelo `dataCollection`, e o padrão passou a ser
