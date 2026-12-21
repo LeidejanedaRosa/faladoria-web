@@ -34,6 +34,12 @@ Nenhuma no momento.
 - **Notificações do painel (o sino)**. A API já existe (`docs/API.md` do backend, seção 8): lista,
   total de não lidas, marcar uma ou todas como lidas. Falta desenhar a tela.
 
+- **Limpar o cache quando a pessoa da sessão muda em outra aba** (achado do CodeRabbit no #130). Entrar
+  já limpa o cache, mas só na aba em que a pessoa entrou (`renewSession`). Exemplo: um caso aberto
+  aqui, e outra pessoa entra em outra aba do mesmo navegador. Quando esta aba relê a sessão, mostra
+  por instantes o que a pessoa anterior carregou, até a API responder de novo. Vale para a lista e
+  para a gaveta, então o conserto é um só: limpar quando o id ou o papel da sessão mudar.
+
 - **`break-words` → `wrap-break-word`** (chore, sem data). O Tailwind 4 passou a chamar a classe
   assim; o visual é o mesmo. Trocar de uma vez nos quatro usos (`Drawer`, `AccountItem` ×2,
   `ComplaintItem`), para o projeto não ficar com as duas formas.
