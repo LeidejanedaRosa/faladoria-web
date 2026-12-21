@@ -5,7 +5,8 @@ import {
   fetchComplaints,
 } from '../services/complaintsApi'
 
-const COMPLAINTS_QUERY_KEY = ['complaints'] as const
+/** Every complaints query (lists, detail, counts) starts with it. */
+export const COMPLAINTS_QUERY_KEY = ['complaints'] as const
 
 /** One folder's cases, newest first, one page per cursor (the API sets the page size). */
 export const useComplaints = (statuses: readonly ComplaintStatus[]) =>

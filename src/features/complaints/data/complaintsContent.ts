@@ -55,5 +55,38 @@ export const COMPLAINTS_CONTENT = {
       'A pessoa não autorizou dizer o nome ao gestor. Não cite o nome ao falar com ele.',
     nameShared: 'O nome foi liberado ao gestor, com a autorização da pessoa.',
     updates: 'Enviado pela equipe Faladoria',
+    tabsLabel: 'Partes da reclamação',
+    summaryTab: 'Resumo',
+    conversationTab: 'Conversa',
+    newBadge: 'Nova',
+  },
+  conversation: {
+    messagesLabel: 'Mensagens',
+    person: 'Quem reclamou',
+    attachment: 'Enviou um anexo. Abrir anexos ainda não está disponível.',
+    invite: (author?: string) =>
+      author
+        ? `${author} enviou um convite para retomar a conversa`
+        : 'Convite para retomar a conversa enviado',
+    replyLabel: 'Escreva para quem reclamou',
+    replyHint: (until: string) =>
+      `Vai pelo WhatsApp. Dá para responder até ${until}.`,
+    send: 'Enviar',
+    sending: 'Enviando…',
+    emptyReply: 'Escreva a mensagem antes de enviar.',
+    sent: 'Mensagem enviada pelo WhatsApp.',
+    sentPending:
+      'Mensagem enviada pelo WhatsApp. Ela aparece na conversa em alguns minutos: não envie de novo.',
+    notSent: 'Sua mensagem não foi enviada.',
+    deliveryFailed:
+      'O WhatsApp não entregou a mensagem agora. Nada foi enviado: tente de novo.',
+    messagingUnavailable:
+      'O envio pelo WhatsApp não está disponível agora. Avise a administração.',
+    sendFailed: 'Não foi possível enviar a mensagem agora. Tente de novo.',
+    windowClosed:
+      'Faz mais de 24 horas que a pessoa escreveu, e o WhatsApp só aceita mensagem livre dentro desse prazo. Envie um convite para retomar a conversa: quando ela responder, você pode escrever de novo.',
+    sendInvite: 'Enviar convite',
+    invitePending:
+      'Convite enviado. Quando a pessoa responder, você pode escrever de novo aqui.',
   },
 } as const

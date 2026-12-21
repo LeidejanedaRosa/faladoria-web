@@ -1,0 +1,73 @@
+import { useEffect, useRef, useState } from 'react'
+
+import { FormAlert, StatusMessage } from '@shared/components/ui'
+
+import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
+import { useMarkAsRead } from '../hooks/useMarkAsRead'
+import { useSendMessage } from '../hooks/useSendMessage'
+import type { ComplaintDetail } from '../services/complaintsApi'
+import { conversationOf } from '../utils/conversationOf'
+import { sendErrorMessage } from '../utils/sendErrorMessage'
+import { ConversationReply } from './ConversationReply'
+import { ConversationThread } from './ConversationThread'
+
+const { conversation: content } = COMPLAINTS_CONTENT
+
+interface ComplaintConversationProps {
+  complaint: ComplaintDetail
+  /** The tab is on screen. Hidden tabs stay mounted, so this is when to bring the end into view. */
+  isShown: boolean
+}
+
+/** The WhatsApp conversation with the person, and the reply box below it. Like any chat, it
+ * opens at the latest message, right above where the answer is written. */
+export const ComplaintConversation = ({
+  complaint,
+  isShown,
+}: ComplaintConversationProps) => {
+  const endRef = useRef<HTMLDivElement>(null)
+  // Kept here, not in the reply box: a closed window swaps the box for a notice, and the text
+  // must still be there when the person answers and the box comes back.
+  const [draft, setDraft] = useState('')
+  const [sentText, setSentText] = useState('')
+  const send = useSendMessage(complaint)
+  useMarkAsRead(complaint, isShown)
+
+  useEffect(() => {
+    if (isShown) endRef.current?.scrollIntoView({ block: 'end' })
+  }, [isShown])
+
+  const onSend = (text: string) => {
+    setSentText('')
+    send.mutate(text, {
+      onSuccess: result => {
+        setDraft('')
+        setSentText(result ? content.sentPending : content.sent)
+      },
+    })
+  }
+
+  return (
+    <div ref={endRef} className='flex flex-col gap-6'>
+      <ConversationThread
+        entries={conversationOf(complaint)}
+        personName={complaint.contactName}
+      />
+      {complaint.citizenMessaging && (
+        <div className='flex flex-col gap-3 border-t border-slate-200 pt-5'>
+          <StatusMessage message={sentText} />
+          <FormAlert
+            message={send.isError ? sendErrorMessage(send.error) : undefined}
+          />
+          <ConversationReply
+            messaging={complaint.citizenMessaging}
+            draft={draft}
+            onDraftChange={setDraft}
+            onSend={onSend}
+            isSending={send.isPending}
+          />
+        </div>
+      )}
+    </div>
+  )
+}

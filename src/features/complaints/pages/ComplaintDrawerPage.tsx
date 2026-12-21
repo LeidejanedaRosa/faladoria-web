@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 
-import { Drawer, LoadError } from '@shared/components/ui'
+import { Drawer, LoadError, Tabs } from '@shared/components/ui'
 import { PANEL_ROUTES } from '@shared/data/routes'
 import { useCloseToList } from '@shared/hooks/useCloseToList'
 import { useDocumentMeta } from '@shared/hooks/useDocumentMeta'
@@ -8,11 +8,13 @@ import { useRecoveryFocus } from '@shared/hooks/useRecoveryFocus'
 import { isApiError } from '@shared/lib/api'
 import { useOutletContext, useParams } from 'react-router-dom'
 
+import { ComplaintConversation } from '../components/ComplaintConversation'
 import { ComplaintStatusBadge } from '../components/ComplaintStatusBadge'
 import { ManagerSummary } from '../components/ManagerSummary'
 import { TeamSummary } from '../components/TeamSummary'
 import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
 import { useComplaint } from '../hooks/useComplaint'
+import { useMarkAsRead } from '../hooks/useMarkAsRead'
 import type {
   ComplaintDetail,
   ComplaintViewer,
@@ -42,6 +44,49 @@ const Skeleton = () => (
     />
   </output>
 )
+
+/** The manager has no Conversa: the news (a new status, a note) is all in the summary. */
+const ManagerCase = ({ complaint }: { complaint: ComplaintDetail }) => {
+  useMarkAsRead(complaint, true)
+  return <ManagerSummary complaint={complaint} />
+}
+
+const TeamTabs = ({
+  complaint,
+  viewerId,
+}: {
+  complaint: ComplaintDetail
+  viewerId: string
+}) => {
+  const [shown, setShown] = useState(
+    complaint.isUnread ? 'conversation' : 'summary'
+  )
+  return (
+    <Tabs
+      label={content.tabsLabel}
+      defaultTabId={shown}
+      onSelect={setShown}
+      tabs={[
+        {
+          id: 'summary',
+          label: content.summaryTab,
+          content: <TeamSummary complaint={complaint} viewerId={viewerId} />,
+        },
+        {
+          id: 'conversation',
+          label: content.conversationTab,
+          badge: complaint.isUnread ? content.newBadge : undefined,
+          content: (
+            <ComplaintConversation
+              complaint={complaint}
+              isShown={shown === 'conversation'}
+            />
+          ),
+        },
+      ]}
+    />
+  )
+}
 
 const Heading = ({ complaint }: { complaint: ComplaintDetail }) => (
   <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
@@ -104,9 +149,9 @@ export const ComplaintDrawerPage = () => {
     >
       <div ref={targetRef} tabIndex={-1} className='focus:outline-none'>
         {user.role === 'manager' ? (
-          <ManagerSummary complaint={complaint} />
+          <ManagerCase complaint={complaint} />
         ) : (
-          <TeamSummary complaint={complaint} viewerId={user.id} />
+          <TeamTabs complaint={complaint} viewerId={user.id} />
         )}
       </div>
     </Drawer>
