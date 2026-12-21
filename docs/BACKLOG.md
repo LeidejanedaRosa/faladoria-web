@@ -12,10 +12,11 @@ Nenhuma no momento.
 ## Trabalho planejado
 
 - **Reclamações: próximas fatias**, na ordem. A lista por situação (DECISIONS, 2026-12-18) e a gaveta
-  com o Resumo (DECISIONS, 2026-12-21) já existem. O backend de todas está pronto.
-  1. **Gaveta: aba Conversa**, e com ela a barra de abas. Abrir marca como lida
-     (`POST /api/complaints/read`), e responder pelo WhatsApp usa `POST /api/complaints/messages`. Os
-     dois devolvem o `seenUntil` do detalhe sem alterar (F291, F298).
+  com o Resumo e a Conversa (DECISIONS, 2026-12-21) já existem. O backend de todas está pronto.
+  1. **Gaveta: botão "Enviar convite"** da Conversa. O botão já aparece quando a janela de 24 horas
+     do WhatsApp fechou, mas não envia nada: o backend só manda o convite quando alguém tenta enviar
+     um texto, e descarta o texto. Pedido ao backend em 2026-12-21: `POST /api/complaints/invite`
+     (DECISIONS, 2026-12-21, "A aba Conversa"). Quando a rota chegar, o botão a chama.
   2. **Filtros** Estado → Cidade (F269) → Pessoa (`assignedTo`) → busca, no endereço como nas
      contas.
   3. **Gaveta: aba Tratar**: classificar com os catálogos de categorias e locais, mudar a situação
@@ -24,6 +25,10 @@ Nenhuma no momento.
   5. **Gaveta: aba Histórico**, só para a admin (F275).
   6. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
      `/api/occurrence-places/*`, `/api/complaints/update-curated-data`.
+  - **Envio que cai no meio** (decisão pendente). Se a conexão cair depois que o servidor já mandou a
+    mensagem, a tela diz "Tente de novo", e um segundo envio duplicaria a mensagem. O backend avisa
+    quem enviou quando não consegue confirmar (notificação). A frase da tela pode ficar mais
+    cuidadosa ("pode ter sido enviada: confira a conversa antes de repetir").
   - **Total de novidades do gestor** (F274, já na `main` do backend): os números dele passaram a
     trazer `unread`, e o tipo `ManagerComplaintCounts` ainda não tem o campo nem a tela o mostra.
   - **Aba aberta fora da tela quando a largura muda** (achado do CodeRabbit, adiado). As abas só

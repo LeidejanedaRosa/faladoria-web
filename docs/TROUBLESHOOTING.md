@@ -4,6 +4,38 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## O selo "Nova" colava no nome da aba ("ConversaNova")
+
+**Data**: 2026-12-21
+
+**Sintoma**: no E2E, `getByRole('tab', { name: 'Conversa Nova' })` não achava a aba no Chromium, mas
+o mesmo seletor passava no teste unitário.
+
+**Causa raiz**: o nome acessível junta o texto dos filhos. Entre o texto "Conversa" e o `<span>` do
+selo não havia espaço no HTML, só margem no CSS, e o navegador não inventa espaço: o nome ficava
+"ConversaNova", e um leitor de tela leria uma palavra só. O jsdom (dom-accessibility-api) junta com
+espaço, por isso o unitário não viu.
+
+**Solução**: um `{' '}` antes do selo, no `Tabs`. Nome acessível de elementos lado a lado se confere
+no E2E, não só no jsdom.
+
+---
+
+## `scrollIntoView is not a function` nos testes
+
+**Data**: 2026-12-21
+
+**Sintoma**: os testes da gaveta da reclamação quebraram com `TypeError: ... scrollIntoView is not a
+function` assim que a conversa passou a abrir rolada até a última mensagem.
+
+**Causa raiz**: o jsdom não tem layout, e por isso não implementa `scrollIntoView`.
+
+**Solução**: uma versão que não faz nada no `src/test/setup.ts`, como já havia para `showModal`. O
+teste que confere a rolagem espiona a função (`vi.spyOn`); a rolagem de verdade é conferida no E2E
+(`toBeInViewport`).
+
+---
+
 ## Uma janela do navegador abre na página inicial a cada E2E
 
 **Data**: 2026-12-21

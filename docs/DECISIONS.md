@@ -6,6 +6,47 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-21 — A aba Conversa: quando o caso vira lido, e o que fica guardado no envio
+
+**Contexto**: a gaveta da reclamação ganhou a barra de abas (Resumo, Conversa) e, com ela, as duas
+ações que o backend já tinha prontas: marcar como lido (`POST /api/complaints/read`) e responder pelo
+WhatsApp (`POST /api/complaints/messages`), as duas com o `seenUntil` do detalhe devolvido sem
+alterar (F291, F298).
+
+**Decisão**:
+
+```
+equipe, caso não lido ──► a gaveta abre na Conversa ──► marca como lido
+equipe, caso lido     ──► abre no Resumo            ──► nada a marcar
+gestor (sem Conversa) ──► marca ao abrir a gaveta
+```
+
+- **A novidade da equipe é sempre uma mensagem**, e mensagem só aparece na Conversa. Marcar ao
+  abrir o Resumo diria "lido" sem a pessoa ter visto. Abrir direto na Conversa poupa o clique.
+- **Marcar como lido falha em silêncio**: o caso só continua em negrito e a próxima visita tenta de
+  novo. Um alerta por uma ação que a pessoa não pediu assustaria sem ajudar.
+- **Depois de marcar ou enviar**, tudo sob `['complaints']` é lido de novo: lista (negrito),
+  contadores, detalhe e o selo "Nova". O envio recarrega também quando dá erro, porque um `409` pode
+  ter disparado um convite, e a tela precisa mostrar a conversa como ela está.
+- **O rascunho mora na conversa, não na caixa de resposta.** Depois de um `409`, a tela recarrega e
+  troca a caixa pelo aviso de janela fechada; quando a pessoa responder e a caixa voltar, o texto
+  ainda está lá (enquanto a gaveta estiver aberta).
+- **No `409`, a frase vem da API** ("Sua mensagem não foi enviada." + `message`): só ela sabe se o
+  convite saiu agora, se já havia um ou se não está configurado.
+- **A conversa abre rolada até o fim**, como todo chat. As abas escondidas continuam montadas, então
+  o `Tabs` ganhou `onSelect` para a conversa saber quando ficou visível; `defaultTabId` e `badge`
+  também entraram no componente compartilhado.
+
+**Alternativas rejeitadas**:
+
+- _React Hook Form + Zod na resposta_: é um campo só, com uma regra só (não pode ficar em branco). O
+  formulário inteiro seria complexidade sem retorno; os formulários da aba Tratar seguem o padrão.
+- _Enviar um texto qualquer para disparar o convite_: prenderia a tela a um detalhe interno da API.
+  Pedimos `POST /api/complaints/invite` ao backend; até lá o botão "Enviar convite" não envia
+  (BACKLOG).
+
+---
+
 ## 2026-12-21 — A sessão que muda em outra aba limpa o painel desta
 
 **Contexto**: as abas do navegador dividem o cookie da sessão, mas cada uma tem o seu cache. Entrar
