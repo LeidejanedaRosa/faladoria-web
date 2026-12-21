@@ -77,7 +77,9 @@ export const ComplaintDrawerPage = () => {
   if (unavailable) {
     return shell(
       content.unavailableTitle,
-      <p className='text-base text-slate-600'>{unavailable}</p>
+      <div ref={targetRef} tabIndex={-1} className='focus:outline-none'>
+        <p className='text-base text-slate-600'>{unavailable}</p>
+      </div>
     )
   }
   if (isRetrying || isError) {
