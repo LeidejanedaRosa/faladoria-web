@@ -1,6 +1,6 @@
 import { fakeStaffActionsApi } from '@/test/fakeStaffActionsApi'
 import { buildStaffAction } from '@/test/fixtures/staffActions'
-import { stubApi } from '@/test/mockFetch'
+import { apiErrorResponse, jsonResponse, stubApi } from '@/test/mockFetch'
 import { renderWithQueryClient } from '@/test/queryClient'
 
 import { act, screen, waitFor, within } from '@testing-library/react'
@@ -136,6 +136,31 @@ describe('ActionHistory', () => {
     expect(
       screen.queryByRole('button', { name: 'Carregar ações mais antigas' })
     ).not.toBeInTheDocument()
+  })
+
+  it('keeps the loaded actions and the focus when an older page fails, and recovers on the same button', async () => {
+    stubApi()
+      .mockResolvedValueOnce(jsonResponse({ actions: TODAY, nextCursor: '1' }))
+      .mockResolvedValueOnce(apiErrorResponse(503))
+      .mockResolvedValueOnce(jsonResponse({ actions: OLDER }))
+    renderWithQueryClient(
+      <ActionHistory actorId='usr_ana' targetNames={NAMES} />
+    )
+    await screen.findByRole('region', { name: 'Hoje' })
+
+    await userEvent.click(loadMore())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar ações mais antigas. Tente de novo.'
+    )
+    expect(rows()).toHaveLength(2)
+    expect(loadMore()).toHaveFocus()
+
+    await userEvent.click(loadMore())
+
+    await screen.findByRole('region', { name: '19 de novembro de 2026' })
+    expect(rows()).toHaveLength(3)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('moves focus to the first action loaded, since the button leaves with the last page', async () => {
