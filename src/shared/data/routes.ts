@@ -8,6 +8,7 @@ export const GUIDE_ROUTES = {
 /** The administrative panel. Its pages are only reached by typing the address. */
 export const PANEL_ROUTES = {
   root: '/dashboard',
+  complaints: '/dashboard/reclamacoes',
   serviceAreas: '/dashboard/cidades',
   team: '/dashboard/equipe',
   managers: '/dashboard/gestores',

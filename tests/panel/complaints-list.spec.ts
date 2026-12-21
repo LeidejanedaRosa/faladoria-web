@@ -152,7 +152,7 @@ test.describe('Complaints list', () => {
       await expect(page).toHaveURL(/situacao=encerradas/)
     })
 
-    test('should keep keyboard focus in the folder: panel, then the first case loaded', async ({
+    test('should keep keyboard focus in the folder: panel, case, then the first one loaded', async ({
       page,
       browserName,
     }) => {
@@ -164,10 +164,14 @@ test.describe('Complaints list', () => {
       await page.keyboard.press('Tab')
       await expect(panel(page)).toBeFocused()
 
-      // Safari's Tab skips buttons by default, so there the button gets focus directly.
+      // Safari's Tab skips links and buttons by default, so there the button gets focus directly.
       const loadMore = page.getByRole('button', { name: 'Carregar mais' })
       if (browserName === 'webkit') await loadMore.focus()
-      else await page.keyboard.press('Tab')
+      else {
+        await page.keyboard.press('Tab')
+        await expect(panel(page).getByRole('link')).toBeFocused()
+        await page.keyboard.press('Tab')
+      }
       await expect(loadMore).toBeFocused()
       await page.keyboard.press('Enter')
 

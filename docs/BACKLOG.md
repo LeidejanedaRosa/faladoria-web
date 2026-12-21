@@ -11,23 +11,34 @@ Nenhuma no momento.
 
 ## Trabalho planejado
 
-- **Reclamações: próximas fatias**, na ordem. A lista por situação já existe (DECISIONS,
-  2026-12-18).
-  1. **Gaveta da reclamação** com endereço próprio, abas Resumo / Conversa / Tratar / Histórico
-     (Histórico só para a admin). Abrir marca como lida (`POST /api/complaints/read`).
+- **Reclamações: próximas fatias**, na ordem. A lista por situação (DECISIONS, 2026-12-18) e a gaveta
+  com o Resumo (DECISIONS, 2026-12-21) já existem. O backend de todas está pronto.
+  1. **Gaveta: aba Conversa**, e com ela a barra de abas. Abrir marca como lida
+     (`POST /api/complaints/read`), e responder pelo WhatsApp usa `POST /api/complaints/messages`. Os
+     dois devolvem o `seenUntil` do detalhe sem alterar (F291, F298).
   2. **Filtros** Estado → Cidade (F269) → Pessoa (`assignedTo`) → busca, no endereço como nas
      contas.
-  3. **Tratar**: classificar com os catálogos de categorias e locais, e mudar a situação (F273).
+  3. **Gaveta: aba Tratar**: classificar com os catálogos de categorias e locais, mudar a situação
+     (F273), assumir o caso ou passar a alguém.
   4. **Configurações** de categorias e locais de ocorrência.
-  5. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
+  5. **Gaveta: aba Histórico**, só para a admin (F275).
+  6. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
      `/api/occurrence-places/*`, `/api/complaints/update-curated-data`.
-  - **Quando o F274 entrar na `main` do backend**, o gestor também recebe `isUnread` (novidade no
-    caso, não mensagem) e `unread` nos números. O selo dele precisa de outro texto ("Novidade"), e o
-    tipo `ManagerComplaintCounts` ganha `unread`.
+  - **Total de novidades do gestor** (F274, já na `main` do backend): os números dele passaram a
+    trazer `unread`, e o tipo `ManagerComplaintCounts` ainda não tem o campo nem a tela o mostra.
   - **Aba aberta fora da tela quando a largura muda** (achado do CodeRabbit, adiado). As abas só
     recalculam o `scrollLeft` quando a aba aberta ou os números mudam. Exemplo: celular deitado
     com "Encerradas" aberta, depois de pé. Conserto: um `ResizeObserver` na barra, que o jsdom não
     tem (o teste precisa simular). Raro, e a pessoa ainda chega lá arrastando ou pelas setas.
+
+- **Notificações do painel (o sino)**. A API já existe (`docs/API.md` do backend, seção 8): lista,
+  total de não lidas, marcar uma ou todas como lidas. Falta desenhar a tela.
+
+- **Limpar o cache quando a pessoa da sessão muda em outra aba** (achado do CodeRabbit no #130). Entrar
+  já limpa o cache, mas só na aba em que a pessoa entrou (`renewSession`). Exemplo: um caso aberto
+  aqui, e outra pessoa entra em outra aba do mesmo navegador. Quando esta aba relê a sessão, mostra
+  por instantes o que a pessoa anterior carregou, até a API responder de novo. Vale para a lista e
+  para a gaveta, então o conserto é um só: limpar quando o id ou o papel da sessão mudar.
 
 - **`break-words` → `wrap-break-word`** (chore, sem data). O Tailwind 4 passou a chamar a classe
   assim; o visual é o mesmo. Trocar de uma vez nos quatro usos (`Drawer`, `AccountItem` ×2,

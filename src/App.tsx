@@ -52,6 +52,12 @@ const PanelHomePage = lazy(() =>
   }))
 )
 
+const ComplaintDrawerPage = lazy(() =>
+  import('./features/complaints/pages/ComplaintDrawerPage').then(m => ({
+    default: m.ComplaintDrawerPage,
+  }))
+)
+
 const PanelFoldersLayout = lazy(() =>
   import('./features/panel/components/PanelFoldersLayout').then(m => ({
     default: m.PanelFoldersLayout,
@@ -109,7 +115,13 @@ function App() {
           />
           <Route path={PANEL_ROUTES.root} element={<PanelRoot />}>
             <Route element={<PanelFoldersLayout />}>
-              <Route index element={<PanelHomePage />} />
+              <Route element={<PanelHomePage />}>
+                <Route index />
+                <Route
+                  path={`${PANEL_ROUTES.complaints}/:complaintId`}
+                  element={<ComplaintDrawerPage />}
+                />
+              </Route>
               {(['team', 'managers'] as const).map(group => (
                 <Route
                   key={group}

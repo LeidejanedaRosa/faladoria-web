@@ -12,21 +12,26 @@ type Refetch = () => Promise<{ isSuccess: boolean }>
  *   replaces the button, and focus falls to <body>, even when the retry then fails.
  * - On success, focus moves to the content that replaced the error, but only to rescue a lost
  *   focus: if the person moved to another control while waiting, it stays there.
+ * - A retry can also fail in a way that trying again would not fix (the item is gone): the screen
+ *   drops the button for an explanation, and focus moves there too.
  */
 export const useRecoveryFocus = <T extends HTMLElement>(refetch: Refetch) => {
   const targetRef = useRef<T>(null)
   const [isRetrying, setIsRetrying] = useState(false)
   // Refs, not state: they only carry facts from the retry to the effect below.
   const retryTriggerRef = useRef<Element | null>(null)
-  const shouldRestoreFocusRef = useRef(false)
+  const endedRef = useRef<'success' | 'failure' | null>(null)
 
   // Runs after the render that ends the retry, when the content (the target) is mounted.
   useEffect(() => {
-    if (isRetrying || !shouldRestoreFocusRef.current) return
-    shouldRestoreFocusRef.current = false
-    const focusWasLost = isFocusLost(retryTriggerRef.current)
+    if (isRetrying || !endedRef.current) return
+    const trigger = retryTriggerRef.current
+    // A failure that kept the button on screen keeps its focus as well.
+    const isStillOnButton =
+      endedRef.current === 'failure' && trigger?.isConnected
+    endedRef.current = null
     retryTriggerRef.current = null
-    if (focusWasLost) targetRef.current?.focus()
+    if (!isStillOnButton && isFocusLost(trigger)) targetRef.current?.focus()
   }, [isRetrying])
 
   const retry = async () => {
@@ -34,7 +39,7 @@ export const useRecoveryFocus = <T extends HTMLElement>(refetch: Refetch) => {
     retryTriggerRef.current = document.activeElement
     setIsRetrying(true)
     const { isSuccess } = await refetch()
-    shouldRestoreFocusRef.current = isSuccess
+    endedRef.current = isSuccess ? 'success' : 'failure'
     setIsRetrying(false)
   }
 

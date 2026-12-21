@@ -5,6 +5,7 @@ import { NavLink } from 'react-router-dom'
 
 import { PANEL_CONTENT } from '../data/panelContent'
 import { useComplaintCounts } from '../hooks/useComplaintCounts'
+import { useIsComplaintOpen } from '../hooks/useIsComplaintOpen'
 import { isTeamCounts } from '../services/complaintCounts'
 
 type FolderId = keyof typeof FOLDER_THEMES
@@ -49,6 +50,7 @@ interface FolderProps {
 const Folder = ({ id, count }: FolderProps) => {
   const { title, caption } = PANEL_CONTENT.folders[id]
   const theme = FOLDER_THEMES[id]
+  const isBehindDrawer = useIsComplaintOpen() && id === 'complaints'
 
   return (
     <NavLink
@@ -59,7 +61,7 @@ const Folder = ({ id, count }: FolderProps) => {
       className={({ isActive }) =>
         cn(
           'relative flex min-h-14 flex-1 items-center justify-between gap-3 rounded-2xl rounded-tl-none px-4 py-2 transition-shadow motion-reduce:transition-none sm:min-h-16 sm:flex-col sm:items-start sm:gap-1 sm:p-4',
-          isActive
+          isActive || isBehindDrawer
             ? `${theme.open} shadow-lg`
             : `${theme.closed} shadow-sm hover:shadow-md`
         )
@@ -72,7 +74,7 @@ const Folder = ({ id, count }: FolderProps) => {
             aria-hidden='true'
             className={cn(
               'absolute -top-2.5 left-0 h-3 w-2/5 rounded-tl-lg [clip-path:polygon(0_0,calc(100%-12px)_0,100%_100%,0_100%)]',
-              isActive ? theme.open : theme.closed
+              isActive || isBehindDrawer ? theme.open : theme.closed
             )}
           />
           <span className='text-base font-semibold'>{title}</span>

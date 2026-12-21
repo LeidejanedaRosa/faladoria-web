@@ -1,0 +1,283 @@
+import {
+  buildComplaintDetail,
+  buildManagerComplaintDetail,
+} from '@/test/fixtures/complaints'
+import {
+  apiErrorResponse,
+  calledPaths,
+  jsonResponse,
+  routeApi,
+  stubApi,
+} from '@/test/mockFetch'
+import { createQueryWrapper } from '@/test/queryClient'
+
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import {
+  MemoryRouter,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type {
+  ComplaintDetail,
+  ComplaintViewer,
+} from '../../services/complaintsApi'
+import { ComplaintDrawerPage } from '../ComplaintDrawerPage'
+
+const DETAIL_PATH = '/api/complaints/cmp_1'
+
+const CurrentPath = () => {
+  const { pathname, search } = useLocation()
+  return <p data-testid='path'>{pathname + search}</p>
+}
+
+const renderDrawer = (
+  answer: () => Response,
+  role: ComplaintViewer['role'] = 'assistant'
+) => {
+  const fetchMock = stubApi()
+  routeApi(fetchMock, { [DETAIL_PATH]: answer })
+  render(
+    <MemoryRouter
+      initialEntries={['/dashboard/reclamacoes/cmp_1?situacao=em-analise']}
+    >
+      <CurrentPath />
+      <Routes>
+        <Route
+          path='/dashboard'
+          element={<Outlet context={{ user: { id: 'usr_ana', role } }} />}
+        >
+          <Route index element={null} />
+          <Route
+            path='reclamacoes/:complaintId'
+            element={<ComplaintDrawerPage />}
+          />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+    { wrapper: createQueryWrapper() }
+  )
+  return fetchMock
+}
+
+const open = (complaint: ComplaintDetail, role?: ComplaintViewer['role']) =>
+  renderDrawer(() => jsonResponse(complaint), role)
+
+const drawer = (name: string) => screen.findByRole('dialog', { name })
+
+const valueOf = (label: string) =>
+  screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+})
+
+describe('ComplaintDrawerPage', () => {
+  describe('for the team', () => {
+    it("shows the person's own words, who they are and who has the case", async () => {
+      open(
+        buildComplaintDetail({ assignedTo: 'usr_ana', assignedToName: 'Ana' })
+      )
+
+      await drawer('Falta de pediatra na UBS')
+      expect(
+        screen.getByText('“meu filho precisa de pediatra”')
+      ).toBeInTheDocument()
+      expect(valueOf('Telefone')).toBe('(35) 99999-0000')
+      expect(valueOf('Responsável')).toBe('Você')
+    })
+
+    it('shows the informed city even after the team corrected it', async () => {
+      open(buildComplaintDetail())
+
+      await drawer('Falta de pediatra na UBS')
+      expect(valueOf('Cidade informada')).toBe('Alfenas/MG')
+      expect(screen.getByText('Varginha/MG')).toBeInTheDocument()
+    })
+
+    it('shows what the manager reads once the case is classified', async () => {
+      open(buildComplaintDetail())
+
+      const section = await screen.findByRole('region', {
+        name: 'O que o gestor vê',
+      })
+      expect(section).toHaveTextContent(
+        'A unidade está sem pediatra há três semanas.'
+      )
+      expect(section).toHaveTextContent('Falta de profissional')
+      expect(section).toHaveTextContent('UBS Jardim Andere')
+    })
+
+    it('names an unclassified case by the person, with nothing for the manager yet', async () => {
+      open(buildComplaintDetail({ status: 'open', curatedData: undefined }))
+
+      await drawer('Reclamação de Maria Aparecida')
+      expect(screen.queryByText('O que o gestor vê')).not.toBeInTheDocument()
+    })
+
+    it('names an unclassified case without a contact', async () => {
+      open(
+        buildComplaintDetail({ curatedData: undefined, contactName: undefined })
+      )
+
+      await drawer('Reclamação sem nome')
+      expect(screen.getByText(/^Sem nome/)).toBeInTheDocument()
+    })
+
+    it('warns that the name must not reach the manager, and still shows the phone', async () => {
+      open(buildComplaintDetail({ isAnonymous: true }))
+
+      expect(
+        await screen.findByText(/Não cite o nome ao falar com ele/)
+      ).toBeInTheDocument()
+      expect(valueOf('Telefone')).toBe('(35) 99999-0000')
+    })
+
+    it('drops the warning once the person agreed to share the name', async () => {
+      open(
+        buildComplaintDetail({
+          isAnonymous: true,
+          identitySharedWithManager: true,
+        })
+      )
+
+      expect(
+        await screen.findByText(/O nome foi liberado ao gestor/)
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/Não cite o nome/)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('for the manager', () => {
+    it('shows the published text, and says the name was not released', async () => {
+      open(buildManagerComplaintDetail(), 'manager')
+
+      await drawer('Falta de pediatra na UBS')
+      expect(
+        screen.getByText('A unidade está sem pediatra há três semanas.')
+      ).toBeInTheDocument()
+      expect(valueOf('Quem reclamou')).toBe('Nome não liberado')
+      expect(screen.queryByText('Telefone')).not.toBeInTheDocument()
+    })
+
+    it('shows the name when the API sends it', async () => {
+      open(
+        buildManagerComplaintDetail({ contactName: 'Maria Aparecida' }),
+        'manager'
+      )
+
+      await drawer('Falta de pediatra na UBS')
+      expect(valueOf('Quem reclamou')).toBe('Maria Aparecida')
+    })
+
+    it("lists the team's updates, newest first", async () => {
+      open(
+        buildManagerComplaintDetail({
+          timeline: [
+            {
+              kind: 'statusChange',
+              description: 'Reclamação publicada',
+              occurredAt: '2026-12-17T20:10:00.000Z',
+            },
+            {
+              kind: 'statusNote',
+              description: 'Pedimos prioridade',
+              occurredAt: '2026-12-19T13:05:00.000Z',
+            },
+          ],
+        }),
+        'manager'
+      )
+
+      const updates = await screen.findByRole('region', {
+        name: 'Enviado pela equipe Faladoria',
+      })
+      expect(
+        within(updates)
+          .getAllByRole('listitem')
+          .map(item => item.textContent)
+      ).toEqual([
+        '19/12, 10:05Pedimos prioridade',
+        '17/12, 17:10Reclamação publicada',
+      ])
+    })
+  })
+
+  it('opens a case without marking it as read: new messages are not on this screen', async () => {
+    const fetchMock = open(buildComplaintDetail({ isUnread: true }))
+
+    await drawer('Falta de pediatra na UBS')
+    expect(calledPaths(fetchMock)).toEqual([DETAIL_PATH])
+  })
+
+  it('keeps the name of the person out of the browser tab', async () => {
+    open(buildComplaintDetail({ curatedData: undefined }))
+
+    await drawer('Reclamação de Maria Aparecida')
+    expect(document.title).not.toContain('Maria')
+    expect(document.title).toContain('Reclamação')
+  })
+
+  it('closes onto the same folder of the list', async () => {
+    open(buildComplaintDetail())
+    await drawer('Falta de pediatra na UBS')
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Fechar reclamação' })
+    )
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByTestId('path')).toHaveTextContent(
+      '/dashboard?situacao=em-analise'
+    )
+  })
+
+  it.each([
+    [404, 'COMPLAINT_NOT_FOUND', /Não encontramos esta reclamação/],
+    [403, 'COMPLAINT_OUT_OF_SCOPE', /de uma cidade que você não atende/],
+  ])(
+    'explains a %i without offering a retry that cannot work',
+    async (status, code, text) => {
+      renderDrawer(() => apiErrorResponse(status, code))
+
+      expect(await screen.findByText(text)).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Tentar de novo' })
+      ).not.toBeInTheDocument()
+    }
+  )
+
+  it('moves the focus to the explanation when a retry finds the case gone', async () => {
+    let status = 500
+    renderDrawer(() => apiErrorResponse(status, 'COMPLAINT_NOT_FOUND'))
+    const retry = await screen.findByRole('button', { name: 'Tentar de novo' })
+    status = 404
+
+    await userEvent.click(retry)
+
+    const explanation = await screen.findByText(
+      /Não encontramos esta reclamação/
+    )
+    await waitFor(() => expect(explanation.parentElement).toHaveFocus())
+  })
+
+  it('recovers from a failure, with the focus on the case that came', async () => {
+    let fails = true
+    renderDrawer(() =>
+      fails ? apiErrorResponse(500) : jsonResponse(buildComplaintDetail())
+    )
+    const retry = await screen.findByRole('button', { name: 'Tentar de novo' })
+    fails = false
+
+    await userEvent.click(retry)
+
+    const words = await screen.findByText('“meu filho precisa de pediatra”')
+    await waitFor(() => expect(document.activeElement).toContainElement(words))
+    expect(document.activeElement).not.toBe(document.body)
+  })
+})

@@ -6,6 +6,8 @@ import {
   useRef,
 } from 'react'
 
+import { cn } from '@shared/utils/cn'
+
 import { CloseIcon } from './icons'
 
 interface DrawerProps {
@@ -14,6 +16,8 @@ interface DrawerProps {
   description?: ReactNode
   closeLabel: string
   onClose: () => void
+  /** For content to read, not only a form: 720px instead of 512px. */
+  wide?: boolean
   children: ReactNode
 }
 
@@ -27,6 +31,7 @@ export const Drawer = ({
   description,
   closeLabel,
   onClose,
+  wide = false,
   children,
 }: DrawerProps) => {
   const titleId = useId()
@@ -58,7 +63,10 @@ export const Drawer = ({
       ref={dialogRef}
       aria-labelledby={titleId}
       onCancel={cancel}
-      className='m-0 ml-auto h-dvh max-h-none w-full max-w-none bg-white p-0 shadow-2xl transition-transform duration-200 ease-out backdrop:bg-slate-900/40 motion-reduce:transition-none sm:max-w-lg starting:translate-x-full'
+      className={cn(
+        'm-0 ml-auto h-dvh max-h-none w-full max-w-none bg-white p-0 shadow-2xl transition-transform duration-200 ease-out backdrop:bg-slate-900/40 motion-reduce:transition-none starting:translate-x-full',
+        wide ? 'sm:max-w-[45rem]' : 'sm:max-w-lg'
+      )}
     >
       <div className='flex h-full flex-col'>
         <header className='flex items-start gap-3 border-b border-slate-200 px-4 py-4 sm:px-6'>
