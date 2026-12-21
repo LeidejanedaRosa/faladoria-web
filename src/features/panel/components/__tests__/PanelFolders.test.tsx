@@ -28,16 +28,19 @@ const mockApi = ({
       : jsonResponse(users)
   })
 
-const renderFolders = (
-  path = '/dashboard',
-  client = createTestQueryClient()
-) => {
+const renderAt = (path: string, client = createTestQueryClient()) =>
   render(
     <MemoryRouter initialEntries={[path]}>
       <PanelFolders />
     </MemoryRouter>,
     { wrapper: createQueryWrapper(client) }
   )
+
+const renderFolders = (
+  path = '/dashboard',
+  client = createTestQueryClient()
+) => {
+  renderAt(path, client)
   return client
 }
 
@@ -49,6 +52,9 @@ const openFolder = () =>
 
 const folders = () =>
   screen.getByRole('navigation', { name: 'Pastas do painel' })
+
+const folderLook = (title: string) =>
+  within(folders()).getByRole('link', { name: new RegExp(title) }).className
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -77,6 +83,18 @@ describe('PanelFolders', () => {
       .filter(link => link.getAttribute('aria-current') === 'page')
     expect(current).toHaveLength(1)
     expect(current[0]).toHaveTextContent('Gestores')
+  })
+
+  it('keeps the complaints folder looking open behind a case', () => {
+    mockApi()
+    const { unmount } = renderAt('/dashboard')
+    const open = folderLook('Reclamações')
+    unmount()
+
+    renderAt('/dashboard/reclamacoes/cmp_1')
+
+    expect(folderLook('Reclamações')).toBe(open)
+    expect(folderLook('Equipe')).not.toBe(open)
   })
 
   it('counts what asks for action: open complaints and active accounts', async () => {

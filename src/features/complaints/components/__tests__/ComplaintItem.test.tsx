@@ -1,6 +1,7 @@
 import { buildComplaint, buildRawComplaint } from '@/test/fixtures/complaints'
 
 import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 
 import type { ComplaintSummary } from '../../services/complaintsApi'
@@ -14,14 +15,16 @@ const renderItem = (
   }: { isManager?: boolean; showStatus?: boolean } = {}
 ) =>
   render(
-    <ul>
-      <ComplaintItem
-        complaint={complaint}
-        viewerId='usr_ana'
-        isManager={isManager}
-        showStatus={showStatus}
-      />
-    </ul>
+    <MemoryRouter initialEntries={['/dashboard?situacao=em-analise']}>
+      <ul>
+        <ComplaintItem
+          complaint={complaint}
+          viewerId='usr_ana'
+          isManager={isManager}
+          showStatus={showStatus}
+        />
+      </ul>
+    </MemoryRouter>
   )
 
 /** The value next to a label: the dt/dd pairs are what a screen reader reads. */
@@ -45,6 +48,24 @@ describe('ComplaintItem', () => {
       'datetime',
       '2026-12-17T19:20:00.000Z'
     )
+  })
+
+  it('opens the case at its own address, keeping the folder', () => {
+    renderItem(buildComplaint())
+
+    expect(
+      screen.getByRole('link', { name: 'Falta de pediatra na UBS' })
+    ).toHaveAttribute(
+      'href',
+      '/dashboard/reclamacoes/cmp_1?situacao=em-analise'
+    )
+  })
+
+  it('calls it news, not a message, for the manager', () => {
+    renderItem(buildComplaint({ isUnread: true }), { isManager: true })
+
+    expect(screen.getByText('Novidade')).toBeInTheDocument()
+    expect(screen.queryByText('Nova mensagem')).not.toBeInTheDocument()
   })
 
   it('marks an unread message', () => {
