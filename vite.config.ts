@@ -85,5 +85,7 @@ export default defineConfig({
   preview: {
     port: 4173,
     host: true,
+    // Without this, preview inherits server.open, and every E2E run opens a browser window.
+    open: false,
   },
 })
