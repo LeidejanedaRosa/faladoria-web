@@ -2,7 +2,7 @@ import { buildSession } from '@/test/fixtures/session'
 import { jsonResponse, routeApi, stubApi } from '@/test/mockFetch'
 import { createQueryWrapper } from '@/test/queryClient'
 
-import type { SessionUser } from '@features/auth/services/authApi'
+import type { SessionUser } from '@features/auth'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
