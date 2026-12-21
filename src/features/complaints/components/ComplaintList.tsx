@@ -1,4 +1,4 @@
-import { Button, LoadError } from '@shared/components/ui'
+import { LoadError, LoadMore } from '@shared/components/ui'
 import { useLoadMoreFocus } from '@shared/hooks/useLoadMoreFocus'
 import { useRecoveryFocus } from '@shared/hooks/useRecoveryFocus'
 import { cn } from '@shared/utils/cn'
@@ -37,31 +37,6 @@ const ListHeader = ({ isManager }: { isManager: boolean }) => (
     <span>{columns.city}</span>
     <span>{isManager ? columns.sentBy : columns.assignee}</span>
     <span>{columns.receivedAt}</span>
-  </div>
-)
-
-interface LoadMoreProps {
-  hasFailed: boolean
-  isLoading: boolean
-  onLoadMore: () => void
-}
-
-/** The same button loads and retries, so it never leaves and keeps the focus when a page fails. */
-const LoadMore = ({ hasFailed, isLoading, onLoadMore }: LoadMoreProps) => (
-  <div className='flex flex-col items-start gap-3 border-t border-slate-100 p-4 sm:px-5'>
-    {hasFailed && !isLoading && (
-      <p role='alert' className='text-base text-red-800'>
-        {content.loadMoreError}
-      </p>
-    )}
-    <Button
-      variant='secondary'
-      isLoading={isLoading}
-      loadingText={content.loadingMore}
-      onClick={onLoadMore}
-    >
-      {content.loadMore}
-    </Button>
   </div>
 )
 
@@ -129,11 +104,16 @@ export const ComplaintList = ({
             ))}
           </ul>
           {hasNextPage && (
-            <LoadMore
-              hasFailed={query.isFetchNextPageError}
-              isLoading={isFetchingNextPage}
-              onLoadMore={loadMore}
-            />
+            <div className='border-t border-slate-100 p-4 sm:px-5'>
+              <LoadMore
+                label={content.loadMore}
+                loadingText={content.loadingMore}
+                errorMessage={content.loadMoreError}
+                hasFailed={query.isFetchNextPageError}
+                isLoading={isFetchingNextPage}
+                onLoadMore={loadMore}
+              />
+            </div>
           )}
         </>
       )}

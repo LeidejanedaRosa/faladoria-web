@@ -13,6 +13,7 @@ export { SelectField } from './SelectField'
 export { Combobox } from './Combobox'
 export { ConfirmDialog } from './ConfirmDialog'
 export { LoadError } from './LoadError'
+export { LoadMore } from './LoadMore'
 
 export {
   ActivityIcon,

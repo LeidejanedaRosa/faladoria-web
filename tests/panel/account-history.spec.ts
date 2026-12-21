@@ -202,6 +202,29 @@ test.describe('Account history', () => {
       await expect(loadMore(page)).toHaveCount(0)
     })
 
+    test('should keep the loaded actions when an older page fails, and recover on retry', async ({
+      page,
+    }) => {
+      await openAccess(page, 'usr_ana', 'Ana Souza')
+      await page.route(
+        `${E2E_API_URL}/api/staff-actions**`,
+        route => route.fulfill({ status: 400, json: {} }),
+        { times: 1 }
+      )
+
+      await loadMore(page).click()
+
+      await expect(history(page).getByRole('alert')).toHaveText(
+        'Não foi possível carregar ações mais antigas. Tente de novo.'
+      )
+      await expect(history(page).getByRole('listitem')).toHaveCount(3)
+
+      await loadMore(page).click()
+
+      await expect(history(page).getByRole('listitem')).toHaveCount(4)
+      await expect(history(page).getByRole('alert')).toHaveCount(0)
+    })
+
     test('should name the accounts and cities acted on, a removed city too', async ({
       page,
     }) => {

@@ -6,6 +6,26 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-21 — Página seguinte que falha não apaga a lista (`LoadMore`)
+
+**Contexto**: no TanStack Query, uma falha em `fetchNextPage` liga o `isError` da consulta inteira,
+mesmo com páginas já carregadas. O histórico de ações trocava tudo pelo erro: as ações sumiam e o
+foco do teclado se perdia. A lista de reclamações tinha o mesmo defeito, corrigido no #123.
+
+```
+1ª página falha         → erro no lugar da lista, com "Tentar de novo"   (LoadError)
+página seguinte falha   → lista na tela + aviso acima do botão           (LoadMore)
+```
+
+**Decisão**: com dois usos, o botão com aviso virou `LoadMore`, em `shared/components/ui`. O mesmo
+botão carrega e tenta de novo: ele não sai da tela, então o foco fica nele. Quem usa a lista separa
+os casos com `isFetchNextPageError`.
+
+**Alternativa rejeitada**: `LoadError` no lugar do botão. Trocar o botão que tem o foco por outro
+exigiria mover o foco à mão.
+
+---
+
 ## 2026-12-18 — O filtro do Sentry olha o frame que lançou o erro
 
 **Contexto**: o `beforeSend` descarta erros de extensões do navegador e de scripts de terceiros. Ele

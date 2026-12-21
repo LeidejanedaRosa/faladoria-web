@@ -87,6 +87,7 @@ export const STAFF_ACTIONS_CONTENT = {
   loading: 'Carregando o histórico…',
   loadError: 'Não foi possível carregar o histórico agora.',
   empty: 'Nenhuma ação registrada ainda.',
+  loadMoreError: 'Não foi possível carregar ações mais antigas. Tente de novo.',
   loadMore: 'Carregar ações mais antigas',
   loadingMore: 'Carregando…',
   end: 'Não há ações mais antigas.',
