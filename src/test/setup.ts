@@ -60,3 +60,10 @@ if (!HTMLDialogElement.prototype.showModal) {
     this.dispatchEvent(new Event('close'))
   }
 }
+
+// jsdom has no layout, so it has no scrollIntoView either. A no-op lets components that scroll
+// (the conversation opens at its latest message) render; a test that checks the scroll spies on it,
+// and the real scroll is checked in E2E.
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {}
+}

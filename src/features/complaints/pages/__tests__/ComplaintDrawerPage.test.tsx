@@ -35,12 +35,17 @@ const CurrentPath = () => {
   return <p data-testid='path'>{pathname + search}</p>
 }
 
+const READ_PATH = '/api/complaints/read'
+
 const renderDrawer = (
   answer: () => Response,
   role: ComplaintViewer['role'] = 'assistant'
 ) => {
   const fetchMock = stubApi()
-  routeApi(fetchMock, { [DETAIL_PATH]: answer })
+  routeApi(fetchMock, {
+    [DETAIL_PATH]: answer,
+    [READ_PATH]: () => new Response(null, { status: 204 }),
+  })
   render(
     <MemoryRouter
       initialEntries={['/dashboard/reclamacoes/cmp_1?situacao=em-analise']}
@@ -66,6 +71,9 @@ const renderDrawer = (
 
 const open = (complaint: ComplaintDetail, role?: ComplaintViewer['role']) =>
   renderDrawer(() => jsonResponse(complaint), role)
+
+/** A request that should not happen would leave a moment after render: give it that moment. */
+const settle = () => new Promise(resolve => setTimeout(resolve, 50))
 
 const drawer = (name: string) => screen.findByRole('dialog', { name })
 
@@ -208,11 +216,41 @@ describe('ComplaintDrawerPage', () => {
     })
   })
 
-  it('opens a case without marking it as read: new messages are not on this screen', async () => {
-    const fetchMock = open(buildComplaintDetail({ isUnread: true }))
+  describe('marking as read', () => {
+    it('opens an unread case on its conversation, and marks it read', async () => {
+      const fetchMock = open(
+        buildComplaintDetail({ isUnread: true, seenUntil: 'até-aqui' })
+      )
 
-    await drawer('Falta de pediatra na UBS')
-    expect(calledPaths(fetchMock)).toEqual([DETAIL_PATH])
+      await drawer('Falta de pediatra na UBS')
+      expect(
+        screen.getByRole('tab', { name: 'Conversa Nova' })
+      ).toHaveAttribute('aria-selected', 'true')
+      await waitFor(() => expect(calledPaths(fetchMock)).toContain(READ_PATH))
+    })
+
+    it('opens a read case on its summary, without calling anything else', async () => {
+      const fetchMock = open(buildComplaintDetail({ isUnread: false }))
+
+      await drawer('Falta de pediatra na UBS')
+      expect(screen.getByRole('tab', { name: 'Resumo' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+      await settle()
+      expect(calledPaths(fetchMock)).toEqual([DETAIL_PATH])
+    })
+
+    it('marks the case read for a manager as soon as it opens: there is no conversation', async () => {
+      const fetchMock = open(
+        buildManagerComplaintDetail({ isUnread: true }),
+        'manager'
+      )
+
+      await drawer('Falta de pediatra na UBS')
+      expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+      await waitFor(() => expect(calledPaths(fetchMock)).toContain(READ_PATH))
+    })
   })
 
   it('keeps the name of the person out of the browser tab', async () => {
