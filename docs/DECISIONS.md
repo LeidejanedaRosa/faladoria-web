@@ -6,6 +6,49 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-21 — Gaveta da reclamação: endereço próprio e Resumo
+
+**Contexto**: segunda fatia de Reclamações. Clicar num caso da lista abre o caso numa gaveta, no
+desenho do protótipo aprovado em 2026-11-12. O contrato é o `GET /api/complaints/:id` (`docs/API.md`
+do backend, 6.2).
+
+**Decisão**:
+
+```
+/dashboard?situacao=em-analise                       lista
+/dashboard/reclamacoes/:id?situacao=em-analise       a mesma lista, com a gaveta por cima
+```
+
+- **A gaveta é rota filha da página inicial**: recarregar, Voltar e o link compartilhado funcionam, e
+  fechar devolve à mesma pasta. A regra de fechar é a das contas, agora em
+  `shared/hooks/useCloseToList`.
+- **A linha inteira abre o caso**, com um link só (o título, esticado por `after:absolute`). Leitor de
+  tela e teclado encontram um link por caso.
+- **Resumo da equipe**: a mensagem original, telefone, cidade informada, responsável e "O que o
+  gestor vê". **Resumo do gestor**: o texto publicado e o que a equipe enviou, do mais novo ao mais
+  antigo.
+- **O telefone aparece para a equipe mesmo com `isAnonymous`**. Na API, o campo só diz que a pessoa
+  não autorizou informar o **nome ao gestor**. Um aviso lembra a equipe de não citar o nome.
+- **Caso sem classificação** se chama "Reclamação de Maria". O protótipo usava a mensagem inteira no
+  título, e ela já está logo abaixo.
+- **O título da aba do navegador é genérico** ("Reclamação"): o histórico do navegador não guarda o
+  nome de ninguém.
+- **404 e 403 não oferecem "Tentar de novo"**: a resposta seria a mesma.
+- **O selo do gestor é "Novidade"** (F274): para ele, `isUnread` é uma atualização do caso, não uma
+  mensagem.
+
+**Abrir ainda não marca como lido**. O Resumo não mostra as mensagens novas da pessoa. Como o "lido"
+vale para a equipe toda, marcar aqui esconderia uma mensagem que ninguém viu. Entra com a aba
+Conversa, devolvendo o `seenUntil` do detalhe (F291).
+
+**Alternativas rejeitadas**:
+
+- **Uma barra com uma aba só**: não leva a lugar nenhum. As abas entram com a Conversa.
+- **`complaints` lendo a pessoa com `usePanelUser`**: criaria o ciclo `panel` ↔ `complaints`. A
+  gaveta lê o mesmo contexto da rota com um tipo próprio (`ComplaintViewer`).
+
+---
+
 ## 2026-12-21 — Colunas de Equipe e Gestores: nenhuma largura depende do conteúdo
 
 **Contexto**: no desktop, os títulos das colunas ficavam deslocados dos valores, e o desvio crescia

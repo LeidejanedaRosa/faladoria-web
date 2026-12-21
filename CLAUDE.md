@@ -59,7 +59,7 @@ src/
 │   ├── panel/             # Panel shell (layout, menu) and home page (/dashboard)
 │   │   ├── components/    # PanelLayout, PanelHeader (person badge), PanelSidebar (logo, nav, sign out; sidebar and phone menu), PanelNav (main + settings groups), PanelMobileMenu, PanelFoldersLayout (parent route: admin's folders + page), PanelFolders, ComplaintCounts, RequireRole
 │   │   ├── data/          # panelContent (copy)
-│   │   ├── hooks/         # usePanelUser (outlet context), useComplaintCounts
+│   │   ├── hooks/         # usePanelUser (outlet context), useComplaintCounts, useIsComplaintOpen
 │   │   ├── pages/         # PanelRoot (guard + layout), PanelHomePage
 │   │   ├── services/      # Calls to /api/complaints/counts
 │   │   ├── utils/         # initialsOf
@@ -89,12 +89,13 @@ src/
 │   │   ├── utils/         # describeAction (text + outcome, target names), groupByDay (Brasília time)
 │   │   ├── useStaffActions.ts  # Infinite query by cursor
 │   │   └── index.ts       # Public API (ActionHistory, TargetNames): the caller hands in the names of accounts and cities
-│   ├── complaints/        # Complaints file on the panel home: one folder tab per status group, the open folder's list (GET /api/complaints)
-│   │   ├── components/    # ComplaintFile (tabs + panel; gets the viewer and counts as props), StatusTabs (folder tabs, scroll to the open one), ComplaintList, ComplaintItem, ComplaintStatusBadge
-│   │   ├── data/          # complaintsContent, statusGroups (which statuses each folder holds; the manager's folders)
-│   │   ├── hooks/         # useComplaints (cursor pages per folder), useStatusTab (?situacao= in the address)
-│   │   ├── services/      # /api/complaints
-│   │   ├── utils/         # describeComplaint (title, place, assignee), formatReceivedAt (Brasília time)
+│   ├── complaints/        # Complaints file on the panel home: one folder tab per status group, the open folder's list (GET /api/complaints), and a case's drawer (/dashboard/reclamacoes/:complaintId)
+│   │   ├── components/    # ComplaintFile (tabs + panel; gets the viewer and counts as props), StatusTabs (folder tabs, scroll to the open one), ComplaintList, ComplaintItem, ComplaintStatusBadge, TeamSummary / ManagerSummary (drawer), DetailList
+│   │   ├── data/          # complaintsContent, statusGroups (which statuses each folder holds; the manager's folders), complaintRoutes
+│   │   ├── hooks/         # useComplaints (cursor pages per folder), useComplaint (one case), useStatusTab (?situacao= in the address)
+│   │   ├── pages/         # ComplaintDrawerPage (lazy chunk, child route of the panel home)
+│   │   ├── services/      # /api/complaints, /api/complaints/:id
+│   │   ├── utils/         # describeComplaint (title, place, assignee), formatReceivedAt (Brasília time), formatPhone
 │   │   └── index.ts       # Public API (ComplaintFile)
 │   └── notifications/     # future: one feature per API domain
 └── shared/
@@ -104,7 +105,7 @@ src/
     │   ├── error/         # ErrorBoundary, SectionErrorFallback
     │   └── seo/           # JsonLdScript, BreadcrumbSchema
     ├── data/              # Global constants (COMPANY_INFO, structuredData, PANEL_ROUTES, UI_CONTENT, etc.)
-    ├── hooks/             # Shared hooks (useDocumentMeta, useFocusTrap, useRecoveryFocus, useLoadMoreFocus, useSidebar, useCombobox, useModalDialog, etc.)
+    ├── hooks/             # Shared hooks (useDocumentMeta, useFocusTrap, useRecoveryFocus, useLoadMoreFocus, useCloseToList, useSidebar, useCombobox, useModalDialog, etc.)
     ├── lib/               # Sentry, api/ (HTTP client for faladoria-backend)
     ├── types/
     └── utils/             # cn, slugify, formatPercentage, reportWebVitals, normalizeForSearch, rankMatches, joinIds, mergeRefs, isFocusLost
