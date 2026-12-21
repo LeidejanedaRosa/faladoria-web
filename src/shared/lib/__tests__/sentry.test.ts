@@ -127,39 +127,65 @@ describe('initSentry', () => {
       return call!.beforeSend as never
     }
 
-    function eventWithFrames(
-      frames: { filename?: string }[]
-    ): Sentry.ErrorEvent {
-      return {
-        exception: { values: [{ stacktrace: { frames } }] },
-      } as unknown as Sentry.ErrorEvent
-    }
-
-    it('drops events originating from a browser extension', () => {
-      const beforeSend = getBeforeSend()
-      const event = eventWithFrames([
-        { filename: 'chrome-extension://abc/content.js' },
-      ])
-
-      expect(beforeSend(event, {})).toBeNull()
+    const exception = (filenames: string[]) => ({
+      stacktrace: { frames: filenames.map(filename => ({ filename })) },
     })
 
-    it('drops events originating from a known external script', () => {
-      const beforeSend = getBeforeSend()
-      const event = eventWithFrames([
-        { filename: 'https://www.googletagmanager.com/gtm.js' },
-      ])
+    // Sentry's order: the cause first and the thrown error last; in a stack, the caller first
+    // and the frame that threw last.
+    const errorEvent = (...values: ReturnType<typeof exception>[]) =>
+      ({ exception: { values } }) as unknown as Sentry.ErrorEvent
 
-      expect(beforeSend(event, {})).toBeNull()
+    const APP = 'https://faladoria-web.vercel.app/assets/index.js'
+    const GTM = 'https://www.googletagmanager.com/gtm.js'
+
+    it.each([
+      'chrome-extension://abc/content.js',
+      'moz-extension://abc/content.js',
+      GTM,
+      'https://connect.facebook.net/en_US/fbevents.js',
+    ])('drops errors thrown outside the app (%s)', filename => {
+      const beforeSend = getBeforeSend()
+
+      expect(beforeSend(errorEvent(exception([filename])), {})).toBeNull()
     })
 
-    it('keeps events originating from the app itself', () => {
+    it.each([APP, 'https://notfacebook.com/assets/index.js'])(
+      'keeps errors thrown by any other script (%s)',
+      filename => {
+        const beforeSend = getBeforeSend()
+        const event = errorEvent(exception([filename]))
+
+        expect(beforeSend(event, {})).toBe(event)
+      }
+    )
+
+    it('keeps app errors called by a third-party script', () => {
       const beforeSend = getBeforeSend()
-      const event = eventWithFrames([
-        { filename: 'https://faladoria-web.vercel.app/assets/index.js' },
-      ])
+      const event = errorEvent(exception([GTM, APP]))
 
       expect(beforeSend(event, {})).toBe(event)
+    })
+
+    it('drops third-party errors called by app code', () => {
+      const beforeSend = getBeforeSend()
+
+      expect(beforeSend(errorEvent(exception([APP, GTM])), {})).toBeNull()
+    })
+
+    it('judges a chained error by the thrown one, not by its cause', () => {
+      const beforeSend = getBeforeSend()
+      const appWithExternalCause = errorEvent(
+        exception([GTM]),
+        exception([APP])
+      )
+      const externalWithAppCause = errorEvent(
+        exception([APP]),
+        exception([GTM])
+      )
+
+      expect(beforeSend(appWithExternalCause, {})).toBe(appWithExternalCause)
+      expect(beforeSend(externalWithAppCause, {})).toBeNull()
     })
 
     it('keeps events with no stack frames at all', () => {
