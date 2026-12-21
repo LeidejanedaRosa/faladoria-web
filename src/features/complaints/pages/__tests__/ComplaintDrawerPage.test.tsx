@@ -9,11 +9,12 @@ import {
   routeApi,
   stubApi,
 } from '@/test/mockFetch'
-import { createQueryWrapper } from '@/test/queryClient'
+import { createQueryWrapper, createTestQueryClient } from '@/test/queryClient'
 
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
+  Link,
   MemoryRouter,
   Outlet,
   Route,
@@ -251,6 +252,74 @@ describe('ComplaintDrawerPage', () => {
       expect(screen.queryByRole('tab')).not.toBeInTheDocument()
       await waitFor(() => expect(calledPaths(fetchMock)).toContain(READ_PATH))
     })
+  })
+
+  it('starts the next case afresh: a draft never follows to another person', async () => {
+    const window = {
+      freeTextWindowClosesAt: '2999-01-01T00:00:00.000Z',
+      hasPendingInvite: false,
+    }
+    const first = buildComplaintDetail({
+      isUnread: true,
+      citizenMessaging: window,
+    })
+    const second = buildComplaintDetail({
+      id: 'cmp_2',
+      contactName: 'José R.',
+      isUnread: false,
+      citizenMessaging: window,
+    })
+    const fetchMock = stubApi()
+    routeApi(fetchMock, {
+      [DETAIL_PATH]: () => jsonResponse(first),
+      '/api/complaints/cmp_2': () => jsonResponse(second),
+      [READ_PATH]: () => new Response(null, { status: 204 }),
+    })
+    // Already in the cache: no loading screen between the two cases to drop the old one.
+    const client = createTestQueryClient()
+    client.setQueryData(['complaints', 'detail', 'cmp_2'], second)
+    render(
+      <MemoryRouter
+        initialEntries={['/dashboard/reclamacoes/cmp_1?situacao=em-analise']}
+      >
+        <Link to='/dashboard/reclamacoes/cmp_2?situacao=em-analise'>
+          Outro caso
+        </Link>
+        <Routes>
+          <Route
+            path='/dashboard'
+            element={
+              <Outlet
+                context={{ user: { id: 'usr_ana', role: 'assistant' } }}
+              />
+            }
+          >
+            <Route
+              path='reclamacoes/:complaintId'
+              element={<ComplaintDrawerPage />}
+            />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+      { wrapper: createQueryWrapper(client) }
+    )
+    await userEvent.type(
+      await screen.findByRole('textbox', {
+        name: 'Escreva para quem reclamou',
+      }),
+      'Maria, vamos ligar para a UBS.'
+    )
+
+    await userEvent.click(screen.getByRole('link', { name: 'Outro caso' }))
+
+    expect(screen.getByRole('tab', { name: 'Resumo' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    await userEvent.click(screen.getByRole('tab', { name: 'Conversa' }))
+    expect(
+      screen.getByRole('textbox', { name: 'Escreva para quem reclamou' })
+    ).toHaveValue('')
   })
 
   it('keeps the name of the person out of the browser tab', async () => {

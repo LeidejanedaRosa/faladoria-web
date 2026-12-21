@@ -148,10 +148,15 @@ export const ComplaintDrawerPage = () => {
       onClose={close}
     >
       <div ref={targetRef} tabIndex={-1} className='focus:outline-none'>
+        {/* key: another case starts afresh, so a draft never reaches the wrong person. */}
         {user.role === 'manager' ? (
-          <ManagerCase complaint={complaint} />
+          <ManagerCase key={complaint.id} complaint={complaint} />
         ) : (
-          <TeamTabs complaint={complaint} viewerId={user.id} />
+          <TeamTabs
+            key={complaint.id}
+            complaint={complaint}
+            viewerId={user.id}
+          />
         )}
       </div>
     </Drawer>
