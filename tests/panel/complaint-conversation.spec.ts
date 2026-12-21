@@ -308,6 +308,8 @@ test.describe('Complaint conversation', () => {
           .boundingBox())!
         expect(person.x).toBeLessThan(box.x + box.width / 2)
         expect(team.x + team.width).toBeGreaterThan(box.x + box.width / 2)
+        // Full-width rows would pass both checks above: the sides must also differ.
+        expect(team.x).toBeGreaterThan(person.x)
       })
     }
   })
