@@ -252,6 +252,20 @@ describe('ComplaintDrawerPage', () => {
     }
   )
 
+  it('moves the focus to the explanation when a retry finds the case gone', async () => {
+    let status = 500
+    renderDrawer(() => apiErrorResponse(status, 'COMPLAINT_NOT_FOUND'))
+    const retry = await screen.findByRole('button', { name: 'Tentar de novo' })
+    status = 404
+
+    await userEvent.click(retry)
+
+    const explanation = await screen.findByText(
+      /Não encontramos esta reclamação/
+    )
+    await waitFor(() => expect(explanation.parentElement).toHaveFocus())
+  })
+
   it('recovers from a failure, with the focus on the case that came', async () => {
     let fails = true
     renderDrawer(() =>
