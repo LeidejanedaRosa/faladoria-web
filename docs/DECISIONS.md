@@ -6,6 +6,30 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-21 — Colunas de Equipe e Gestores: nenhuma largura depende do conteúdo
+
+**Contexto**: no desktop, os títulos das colunas ficavam deslocados dos valores, e o desvio crescia
+da esquerda para a direita (medido a 1440px): Papel 22px, Cidades 36px, Situação 59px, Casos em
+andamento 79px. Duas causas somadas:
+
+```
+cabeçalho  [ nome ][ papel ][ cidades ][ situação ][ casos ][auto = 0]
+linha      [ nome ][ papel ][ cidades ][ situação ][ casos ][auto = botão Editar]
+```
+
+- O cabeçalho e cada linha são grids separados. A última coluna era `auto`: zero no cabeçalho, a
+  largura do botão nas linhas. O espaço que sobrava para as outras colunas era diferente.
+- O `<dl>` da linha é um `subgrid` sem `gap` próprio no desktop: herdava o `gap-2` do celular, menor
+  que o `gap-4` da linha, e isso também desloca as colunas internas.
+
+**Decisão**: a última coluna tem largura fixa (`5rem`) e o `<dl>` usa `lg:gap-4`, o mesmo da linha. O
+E2E da Equipe mede as duas bordas de cada título contra o valor.
+
+**Alternativa rejeitada**: um grid só, com as linhas em `subgrid`. Resolveria sem largura fixa, mas o
+cabeçalho teria de entrar na mesma lista das contas, e ele é só visual (`aria-hidden`).
+
+---
+
 ## 2026-12-21 — Página seguinte que falha não apaga a lista (`LoadMore`)
 
 **Contexto**: no TanStack Query, uma falha em `fetchNextPage` liga o `isError` da consulta inteira,
