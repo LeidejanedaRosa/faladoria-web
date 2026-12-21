@@ -4,6 +4,21 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## Uma janela do navegador abre na página inicial a cada E2E
+
+**Data**: 2026-12-21
+
+**Sintoma**: ao rodar o Playwright, o navegador padrão abre a página inicial da Faladoria, mesmo
+quando os testes são do `/dashboard`.
+
+**Causa raiz**: a janela não é do teste. O Playwright sobe o site com `pnpm preview`, e o
+`vite preview` herda o `server.open: true`, que existe para o `pnpm dev`. Os testes rodam em outro
+navegador, sem janela.
+
+**Solução**: `preview.open: false` no `vite.config.ts`. O `pnpm dev` continua abrindo a página.
+
+---
+
 ## `toBeHidden()` falha num texto `sr-only`
 
 **Data**: 2026-12-18
