@@ -6,6 +6,29 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-18 — O filtro do Sentry olha o frame que lançou o erro
+
+**Contexto**: o `beforeSend` descarta erros de extensões do navegador e de scripts de terceiros. Ele
+olhava qualquer frame do primeiro valor, e errava em dois casos, achados pelo CodeRabbit no
+PR #65 do `react-vite-template`:
+
+```
+caso                                         antes         agora
+callback do app, chamado pelo GTM, falha     descartado    chega ao Sentry
+erro do app causado por um erro externo      descartado    chega ao Sentry
+erro externo causado por um erro do app      enviado       descartado
+```
+
+**Decisão**: vale o último frame com arquivo do último valor. O Sentry ordena `exception.values` da
+causa para o erro lançado, e os `frames` de quem chamou para quem lançou
+([Chained Exceptions e Stack Trace Interface](https://develop.sentry.dev/sdk/telemetry/errors/)).
+É a mesma regra do template, e cada caso acima tem teste.
+
+**Alternativa rejeitada**: juntar os frames de todos os valores. Descartaria o erro do app com causa
+externa.
+
+---
+
 ## 2026-12-18 — Reclamações no painel: a lista por situação, em abas de pasta
 
 **Contexto**: o backend entregou a lista, os números e os filtros de reclamações (F269–F275, ver

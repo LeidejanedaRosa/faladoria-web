@@ -47,6 +47,10 @@ function isExternalOrigin(filename: string): boolean {
   }
 }
 
+const isOutsideApp = (filename: string) =>
+  BROWSER_EXTENSION_SCHEMES.some(scheme => filename.startsWith(scheme)) ||
+  isExternalOrigin(filename)
+
 type SampleRateVariable =
   | 'VITE_SENTRY_TRACES_SAMPLE_RATE'
   | 'VITE_SENTRY_REPLAYS_SESSION_SAMPLE_RATE'
@@ -107,22 +111,18 @@ export function initSentry() {
       1
     ),
 
-    beforeSend(event, _hint) {
-      const frames = event.exception?.values?.[0]?.stacktrace?.frames ?? []
-
-      const isBrowserExtension = frames.some(
-        f =>
-          f.filename &&
-          BROWSER_EXTENSION_SCHEMES.some(scheme =>
-            f.filename!.startsWith(scheme)
-          )
+    // Drops what is not the app's: browser extensions and third-party scripts. Sentry orders the
+    // values from cause to thrown error, and the frames from caller to thrower: the last of each
+    // is where the error came from. Any other frame would drop app errors called by a script.
+    beforeSend(event) {
+      const values = event.exception?.values ?? []
+      const frames = values[values.length - 1]?.stacktrace?.frames ?? []
+      const filenames = frames.flatMap(frame =>
+        frame.filename ? [frame.filename] : []
       )
-      if (isBrowserExtension) return null
+      const origin = filenames[filenames.length - 1]
 
-      const isExternal = frames.some(
-        f => f.filename && isExternalOrigin(f.filename)
-      )
-      if (isExternal) return null
+      if (origin && isOutsideApp(origin)) return null
 
       return event
     },
