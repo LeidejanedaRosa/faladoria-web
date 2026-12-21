@@ -341,21 +341,33 @@ test.describe('Team page', () => {
       await page.setViewportSize(DESKTOP)
       await openPage(page)
 
-      const header = (await page
-        .getByText('Casos em andamento', { exact: true })
-        .first()
-        .boundingBox())!
-      const status = (await page
-        .getByText('Ativa', { exact: true })
-        .first()
-        .boundingBox())!
-      const role = (await page
-        .getByText('Assistente', { exact: true })
-        .first()
-        .boundingBox())!
-      expect(header.y).toBeLessThan(role.y)
-      // Values sit side by side in one row.
-      expect(Math.abs(status.y - role.y)).toBeLessThan(16)
+      const row = page.getByRole('listitem').filter({ hasText: 'Ana Souza' })
+      const header = page
+        .locator('[aria-hidden="true"]')
+        .filter({ hasText: 'Casos em andamento' })
+      await expect(header).toBeVisible()
+      const rowTop = (await row.boundingBox())!.y
+      expect((await header.boundingBox())!.y).toBeLessThan(rowTop)
+
+      const titles = ['Papel', 'Cidades', 'Situação', 'Casos em andamento']
+      for (const [index, title] of titles.entries()) {
+        const heading = (await header
+          .getByText(title, { exact: true })
+          .boundingBox())!
+        const value = (await row
+          .getByRole('definition')
+          .nth(index)
+          .boundingBox())!
+        // Both edges: the last column is aligned to the right.
+        expect(
+          Math.abs(heading.x - value.x),
+          `${title} starts with its values`
+        ).toBeLessThan(1)
+        expect(
+          Math.abs(heading.x + heading.width - value.x - value.width),
+          `${title} ends with its values`
+        ).toBeLessThan(1)
+      }
     })
 
     test('should stack each account as a card with visible labels on mobile', async ({
