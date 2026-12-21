@@ -104,3 +104,56 @@ export const mockComplaintsList = async (
   )
   return asked
 }
+
+const TIMELINE = [
+  {
+    kind: 'statusChange',
+    description: 'Reclamação aprovada e publicada após moderação',
+    occurredAt: '2026-12-17T20:10:00Z',
+  },
+  {
+    kind: 'statusNote',
+    description: 'A família segue sem atendimento. Pedimos prioridade.',
+    occurredAt: '2026-12-19T13:05:00Z',
+  },
+]
+
+/** Answers GET /api/complaints/:id (docs/API.md, 6.2); a case not in COMPLAINTS gets a 404. */
+export const mockComplaintDetail = (
+  page: Page,
+  { asManager = false }: { asManager?: boolean } = {}
+) =>
+  page.route(
+    url =>
+      url.href.startsWith(E2E_API_URL) &&
+      /^\/api\/complaints\/cmp_\w+$/.test(url.pathname),
+    route => {
+      const id = new URL(route.request().url()).pathname.split('/').pop()
+      const found = COMPLAINTS.find(complaint => complaint.id === id)
+      if (!found) {
+        return route.fulfill({
+          status: 404,
+          json: { statusCode: 404, code: 'COMPLAINT_NOT_FOUND', message: 'x' },
+        })
+      }
+      const curatedData = found.curatedData && {
+        ...found.curatedData,
+        description: 'A unidade está sem pediatra há três semanas.',
+        category: 'Falta de profissional',
+        occurrencePlace: 'UBS Jardim Andere',
+      }
+      const team = {
+        rawMessage: 'meu filho precisa de pediatra e nao tem',
+        phone: '5535999990000',
+        informedLocation: { city: 'Varginha', state: 'MG' },
+        ...found,
+      }
+      return route.fulfill({
+        json: {
+          ...(asManager ? forManager(found) : team),
+          curatedData,
+          timeline: TIMELINE,
+        },
+      })
+    }
+  )
