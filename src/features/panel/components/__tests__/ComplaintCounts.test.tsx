@@ -1,4 +1,4 @@
-import { MANAGER_COUNTS, TEAM_COUNTS } from '@/test/fixtures/complaintCounts'
+import { TEAM_COUNTS } from '@/test/fixtures/complaintCounts'
 import {
   apiErrorResponse,
   deferredResponse,
@@ -51,7 +51,7 @@ describe('ComplaintCounts', () => {
     )
   })
 
-  it('shows the team what needs them, and the totals by status', async () => {
+  it('shows the team what needs them', async () => {
     fetchMock.mockResolvedValue(jsonResponse(TEAM_COUNTS))
 
     renderWithQueryClient(<ComplaintCounts />)
@@ -61,21 +61,6 @@ describe('ComplaintCounts', () => {
     expect(valueOf('Não lidas')).toBe('4')
     expect(valueOf('Comigo')).toBe('6')
     expect(valueOf('Sem responsável')).toBe('7')
-    expect(valueOf('Em andamento')).toBe('5')
-    expect(valueOf('Resolvidas')).toBe('12')
-  })
-
-  it('shows the manager only the published statuses, without the team inbox', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(MANAGER_COUNTS))
-
-    renderWithQueryClient(<ComplaintCounts />)
-
-    await screen.findByRole('heading', { name: 'Reclamações por status' })
-    expect(
-      screen.queryByRole('heading', { name: 'O que precisa de você' })
-    ).not.toBeInTheDocument()
-    expect(screen.queryByText('Não lidas')).not.toBeInTheDocument()
-    expect(valueOf('Em análise')).toBe('3')
   })
 
   it('announces the loading state while the numbers arrive', () => {

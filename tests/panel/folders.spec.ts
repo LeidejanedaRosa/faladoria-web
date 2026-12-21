@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 
 import { mockComplaintCounts } from '../helpers/complaintCountsApi'
+import { mockComplaintsList } from '../helpers/complaintsApi'
 import { E2E_API_URL } from '../helpers/publicBoardApi'
 
 const MOBILE = { width: 390, height: 844 }
@@ -46,6 +47,7 @@ const mockApis = async (page: Page, role: Role = 'admin') => {
     })
   )
   await mockComplaintCounts(page)
+  await mockComplaintsList(page, { asManager: role === 'manager' })
   await page.route(`${E2E_API_URL}/api/users`, route =>
     route.fulfill({ json: USERS })
   )
@@ -96,7 +98,7 @@ test.describe('Panel folders', () => {
         const asked = await mockApis(page, role)
         await open(page)
         await expect(
-          page.getByRole('heading', { name: 'Reclamações por status' })
+          page.getByRole('heading', { name: 'Reclamações por situação' })
         ).toBeVisible()
 
         await expect(folders(page)).toHaveCount(0)

@@ -29,6 +29,67 @@ externa.
 
 ---
 
+## 2026-12-18 — Reclamações no painel: a lista por situação, em abas de pasta
+
+**Contexto**: o backend entregou a lista, os números e os filtros de reclamações (F269–F275, ver
+`docs/API.md` dele, 6.1 e 6.3). A primeira fatia do web é a lista, no desenho do protótipo
+aprovado em 2026-11-05: abas em forma de pasta, uma por situação, e a lista da aba aberta.
+
+**Decisão**:
+
+```
+/dashboard
+├ Olá, Ana · papel · cidades
+├ O que precisa de você        ← só a equipe; 2×2 no celular, 4 lado a lado no desktop
+└ Reclamações por situação
+   [Em aberto 2][Em análise 3][Em andamento 5][Concluídas 13][Encerradas 1]   ← ?situacao=
+   Reclamação · Cidade · Responsável (gestor: Enviada por) · Recebida         ← cartão no celular
+   [Carregar mais]                                                           ← cursor da API
+```
+
+- **Cinco pastas por grupo de situação** (`data/statusGroups.ts`): Concluídas junta resolvida e
+  sem solução; Encerradas junta recusada e fora da área. O gestor vê só as três publicadas.
+- **As abas substituem os cartões "Reclamações por status"**: os mesmos números estariam duas
+  vezes na tela. Os totais vêm de `/api/complaints/counts`, somados por grupo, sem requisição nova.
+- **A aba fica no endereço** (`?situacao=concluidas`): recarregar e mandar o link abrem a mesma
+  pasta. Trocar de aba substitui a entrada do histórico, para o Voltar sair da lista em vez de
+  percorrer as abas.
+- **O número faz parte do nome da aba** ("Em aberto 2 casos", com " casos" só para leitor de
+  tela). Quem usa comando de voz fala o que vê, e o nome tem de conter o texto visível (WCAG
+  2.5.3). O `aria-label` "Em aberto: 2 casos" foi barrado pelo axe (`label-content-name-mismatch`).
+- **Cada item**: título da curadoria ou, antes dela, as palavras da pessoa entre aspas; cidade
+  da curadoria, a informada ou "Não informada"; responsável "Você", o nome do colega ou "Ninguém
+  ainda". A equipe vê o contato e o aviso "Nome não vai ao gestor"; o gestor não vê contato e lê
+  "Enviada por: Equipe Faladoria". O selo de situação só aparece nas pastas com mais de uma.
+- **Lista por cursor** (`useInfiniteQuery`), uma entrada de cache por pasta: voltar a uma aba
+  mostra o que já veio.
+- **Barra de abas no celular**: rola sozinha até a aba aberta, mexendo só no `scrollLeft` da
+  barra. Mede de novo quando os totais chegam, porque eles alargam as abas.
+- **O gestor não monta os cartões de ação**: antes, o esqueleto de 4 cartões aparecia e sumia
+  (salto de layout). Os números só são pedidos para quem tem cidade; o primeiro rascunho os pedia
+  sempre, e o teste "não pede zeros" pegou.
+- **Se os totais falham para o gestor**, o aviso com "Tentar de novo" fica acima da pasta e a lista
+  continua. Na equipe, quem avisa é o bloco dos cartões de ação, para não haver dois avisos.
+- **Se "Carregar mais" falha**, as reclamações já carregadas ficam, com o aviso acima do botão. O
+  mesmo botão carrega e tenta de novo: ele não sai da tela, então o foco não se perde.
+- **Foco do teclado**: o painel da aba recebe foco (as reclamações são só texto, e o Tab o pulava),
+  e "Carregar mais" leva à primeira reclamação nova. Essa regra era do histórico de ações; com
+  dois usos, virou `shared/hooks/useLoadMoreFocus`.
+- **`ComplaintFile` recebe a pessoa e os totais por props**: `complaints` não importa o `panel`, e
+  o `panel` usa `complaints` pelo `index.ts`. Assim não há ciclo entre as duas features.
+
+**Alternativas rejeitadas**:
+
+- Manter os cartões por status acima das abas: números repetidos, e a lista ficaria abaixo da
+  dobra no celular.
+- Bolinha de "não lidas" em cada aba: a API dá o total de não lidas, não por situação.
+- `scrollIntoView` na aba: rolaria a página inteira até as abas ao abrir a tela.
+- `complaints` lendo a pessoa com `usePanelUser`: criaria o ciclo `panel` ↔ `complaints`.
+
+**Próximas fatias**: ver BACKLOG ("Reclamações").
+
+---
+
 ## 2026-12-18 — Todo login limpa o cache da pessoa anterior
 
 **Contexto**: o cache do TanStack Query não sabe de quem é cada resposta. O botão "Sair" já limpava

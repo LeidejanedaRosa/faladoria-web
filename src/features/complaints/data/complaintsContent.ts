@@ -1,0 +1,36 @@
+import type { ComplaintStatus } from '../services/complaintsApi'
+
+export const COMPLAINTS_CONTENT = {
+  heading: 'Reclamações por situação',
+  tabsLabel: 'Situação',
+  statuses: {
+    open: 'Em aberto',
+    inReview: 'Em análise',
+    inProgress: 'Em andamento',
+    resolved: 'Resolvida',
+    unresolved: 'Sem solução (ainda)',
+    rejected: 'Recusada',
+    outOfServiceArea: 'Fora da área atendida',
+  } satisfies Record<ComplaintStatus, string>,
+  casesUnit: (count: number) => (count === 1 ? ' caso' : ' casos'),
+  columns: {
+    complaint: 'Reclamação',
+    city: 'Cidade',
+    assignee: 'Responsável',
+    sentBy: 'Enviada por',
+    receivedAt: 'Recebida',
+  },
+  newMessage: 'Nova mensagem',
+  noName: 'Sem nome',
+  nameNotShared: 'Nome não vai ao gestor',
+  nobodyYet: 'Ninguém ainda',
+  noPlace: 'Não informada',
+  you: 'Você',
+  faladoriaTeam: 'Equipe Faladoria',
+  empty: 'Nenhuma reclamação nesta pasta.',
+  loading: 'Carregando as reclamações',
+  loadError: 'Não foi possível carregar as reclamações agora.',
+  loadMoreError: 'Não foi possível carregar mais reclamações. Tente de novo.',
+  loadMore: 'Carregar mais',
+  loadingMore: 'Carregando mais reclamações',
+} as const
