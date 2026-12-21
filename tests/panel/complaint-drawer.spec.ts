@@ -103,6 +103,31 @@ test.describe('Complaint drawer', () => {
     })
   })
 
+  test.describe('Another person signs in on another tab', () => {
+    test('should show nothing the first person loaded, not even while the case reloads', async ({
+      page,
+    }) => {
+      await mockApis(page)
+      await goTo(page, CASE)
+      await expect(drawer(page)).toContainText('(35) 99999-0000')
+
+      // From here on the shared cookie is the manager's, and the case takes long to answer.
+      await mockApis(page, 'manager')
+      await page.route(`${E2E_API_URL}/api/complaints/cmp_review`, () => {
+        // Never answers: what is on screen now came from the cache, or from nowhere.
+      })
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+      )
+
+      await expect(
+        page.getByRole('dialog').getByText('Carregando a reclamação')
+      ).toBeAttached()
+      await expect(page.locator('body')).not.toContainText('99999-0000')
+      await expect(page.locator('body')).not.toContainText('Ana Paula')
+    })
+  })
+
   test.describe('Accessibility', () => {
     test('should open with the keyboard and give the focus back on Escape', async ({
       page,

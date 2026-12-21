@@ -36,7 +36,9 @@ export const useRecoveryFocus = <T extends HTMLElement>(refetch: Refetch) => {
 
   const retry = async () => {
     if (isRetrying) return
-    retryTriggerRef.current = document.activeElement
+    // Safari does not focus a clicked button: there is no button to go back to, only the body.
+    const active = document.activeElement
+    retryTriggerRef.current = active === document.body ? null : active
     setIsRetrying(true)
     const { isSuccess } = await refetch()
     endedRef.current = isSuccess ? 'success' : 'failure'

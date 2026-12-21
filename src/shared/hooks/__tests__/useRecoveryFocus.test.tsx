@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -52,6 +52,15 @@ describe('useRecoveryFocus', () => {
 
   it('moves the focus to the explanation when a failure takes the button away', async () => {
     await retryUntil('gone')
+
+    expect(await screen.findByText('gone')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('target')).toHaveFocus())
+  })
+
+  it('does the same when the click did not focus the button, as in Safari', async () => {
+    render(<Screen outcome='gone' />)
+    // fireEvent, unlike userEvent, leaves the focus where it was: on the body.
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
     expect(await screen.findByText('gone')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByTestId('target')).toHaveFocus())

@@ -12,7 +12,8 @@ import { createQueryWrapper, createTestQueryClient } from '@/test/queryClient'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { SESSION_QUERY_KEY, useSession } from '../useSession'
+import { SESSION_QUERY_KEY } from '../../data/sessionQueryKey'
+import { useSession } from '../useSession'
 import { useSignIn } from '../useSignIn'
 
 const OTHER_KEY = ['complaints', 'list']

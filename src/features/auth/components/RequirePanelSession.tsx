@@ -28,7 +28,9 @@ export const RequirePanelSession = ({ render }: RequirePanelSessionProps) => {
   const location = useLocation()
   const { guard } = AUTH_CONTENT
 
-  if (isRetrying || isError) {
+  // A re-check that fails with a session in hand keeps the panel: a short network drop must not
+  // take away a half-written form, and the API still checks every request.
+  if (isRetrying || (isError && !session)) {
     return (
       <FullPageStatus>
         <p role='alert'>{guard.checkFailed}</p>

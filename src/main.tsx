@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { SESSION_QUERY_KEY } from '@features/auth/hooks/useSession'
+import { SESSION_QUERY_KEY } from '@features/auth/data/sessionQueryKey'
 import '@fontsource-variable/inter'
 import { createQueryClient } from '@shared/lib/queryClient'
 import { initSentry } from '@shared/lib/sentry'
