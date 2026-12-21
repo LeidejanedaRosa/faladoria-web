@@ -54,7 +54,7 @@ export const AccountItem = ({ user, isSelf }: AccountItemProps) => {
         <p className='text-sm break-all text-slate-600'>{user.email}</p>
       </div>
       {/* subgrid: the values share the row's columns, and the <dl> stays a real list. */}
-      <dl className='flex flex-col gap-2 lg:col-span-4 lg:grid lg:grid-cols-subgrid lg:items-center'>
+      <dl className='flex flex-col gap-2 lg:col-span-4 lg:grid lg:grid-cols-subgrid lg:items-center lg:gap-4'>
         <div className='flex items-baseline gap-2 lg:block'>
           <dt className='text-sm text-slate-600 lg:sr-only'>{list.role}:</dt>
           <dd className='text-base text-slate-800'>{ROLE_LABELS[user.role]}</dd>
