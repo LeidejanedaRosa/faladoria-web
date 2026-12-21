@@ -1,4 +1,4 @@
-import { Button, LoadError } from '@shared/components/ui'
+import { LoadError, LoadMore } from '@shared/components/ui'
 import { useLoadMoreFocus } from '@shared/hooks/useLoadMoreFocus'
 import { useRecoveryFocus } from '@shared/hooks/useRecoveryFocus'
 
@@ -43,7 +43,8 @@ export const ActionHistory = ({ actorId, targetNames }: ActionHistoryProps) => {
     hasNextPage,
   })
 
-  if (isRetrying || query.isError) {
+  // A failed next page keeps the actions already on screen: LoadMore says it, next to the button.
+  if (isRetrying || (query.isError && !query.isFetchNextPageError)) {
     return (
       <LoadError
         message={content.loadError}
@@ -78,15 +79,14 @@ export const ActionHistory = ({ actorId, targetNames }: ActionHistoryProps) => {
       <p className='text-base text-slate-600'>{content.intro}</p>
       <ActionDays listRef={listRef} actions={actions} names={targetNames} />
       {query.hasNextPage ? (
-        <Button
-          variant='secondary'
-          className='self-start'
-          isLoading={isFetchingNextPage}
+        <LoadMore
+          label={content.loadMore}
           loadingText={content.loadingMore}
-          onClick={loadMore}
-        >
-          {content.loadMore}
-        </Button>
+          errorMessage={content.loadMoreError}
+          hasFailed={query.isFetchNextPageError}
+          isLoading={isFetchingNextPage}
+          onLoadMore={loadMore}
+        />
       ) : (
         <p
           ref={endRef}
