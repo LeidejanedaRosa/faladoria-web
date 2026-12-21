@@ -1,12 +1,16 @@
+import { Suspense } from 'react'
+
 import { ROLE_LABELS } from '@features/auth'
 import { ComplaintFile } from '@features/complaints'
 import { LoadError } from '@shared/components/ui'
 import { useDocumentMeta } from '@shared/hooks/useDocumentMeta'
 import { useRecoveryFocus } from '@shared/hooks/useRecoveryFocus'
+import { Outlet } from 'react-router-dom'
 
 import { ComplaintCounts } from '../components/ComplaintCounts'
 import { PANEL_CONTENT } from '../data/panelContent'
 import { useComplaintCounts } from '../hooks/useComplaintCounts'
+import { useIsComplaintOpen } from '../hooks/useIsComplaintOpen'
 import { type PanelOutletContext, usePanelUser } from '../hooks/usePanelUser'
 
 const { home } = PANEL_CONTENT
@@ -57,9 +61,17 @@ const HomeComplaints = ({ user }: PanelOutletContext) =>
     <TeamComplaints user={user} />
   )
 
+// Mounted whenever no case is open: closing one puts the home's title back on the tab.
+const HomeTitle = () => {
+  useDocumentMeta({ title: home.metaTitle, robots: 'noindex, nofollow' })
+  return null
+}
+
+/** The home. A case's drawer is a child route drawn over it. */
 export const PanelHomePage = () => {
   const user = usePanelUser()
-  useDocumentMeta({ title: home.metaTitle, robots: 'noindex, nofollow' })
+  const context: PanelOutletContext = { user }
+  const isComplaintOpen = useIsComplaintOpen()
 
   const firstName = user.name.split(' ')[0]
   const cities =
@@ -91,6 +103,11 @@ export const PanelHomePage = () => {
       ) : (
         <HomeComplaints user={user} />
       )}
+      {!isComplaintOpen && <HomeTitle />}
+      {/* Its own boundary: the drawer's chunk loading keeps the list on screen. */}
+      <Suspense fallback={null}>
+        <Outlet context={context} />
+      </Suspense>
     </div>
   )
 }

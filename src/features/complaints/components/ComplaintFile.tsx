@@ -5,12 +5,15 @@ import { cn } from '@shared/utils/cn'
 import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
 import { groupsFor, type StatusGroup } from '../data/statusGroups'
 import { useStatusTab } from '../hooks/useStatusTab'
-import type { ComplaintStatus } from '../services/complaintsApi'
+import type {
+  ComplaintStatus,
+  ComplaintViewer,
+} from '../services/complaintsApi'
 import { ComplaintList } from './ComplaintList'
 import { StatusTabs } from './StatusTabs'
 
 interface ComplaintFileProps {
-  viewer: { id: string; role: 'admin' | 'assistant' | 'manager' }
+  viewer: ComplaintViewer
   /** byStatus from /api/complaints/counts; missing while it loads. */
   countsByStatus?: Partial<Record<ComplaintStatus, number>>
 }
@@ -70,7 +73,7 @@ export const ComplaintFile = ({
         />
         <div
           role='tabpanel'
-          // The cases are plain text: without this, Tab would skip the folder's content.
+          // An empty folder is only text: without this, Tab would skip what it says.
           tabIndex={0}
           id={panelId}
           aria-labelledby={tabId(active)}
