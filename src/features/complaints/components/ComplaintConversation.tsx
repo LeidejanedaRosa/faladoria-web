@@ -41,7 +41,8 @@ export const ComplaintConversation = ({
     setSentText('')
     send.mutate(text, {
       onSuccess: result => {
-        setDraft('')
+        // Only what went out is cleared: the person may already be writing the next one.
+        setDraft(current => (current.trim() === text ? '' : current))
         setSentText(result ? content.sentPending : content.sent)
       },
     })

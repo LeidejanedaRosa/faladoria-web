@@ -1,5 +1,11 @@
 import { buildComplaintDetail } from '@/test/fixtures/complaints'
-import { calledPaths, jsonResponse, routeApi, stubApi } from '@/test/mockFetch'
+import {
+  calledPaths,
+  deferredResponse,
+  jsonResponse,
+  routeApi,
+  stubApi,
+} from '@/test/mockFetch'
 import { createQueryWrapper } from '@/test/queryClient'
 
 import { render, screen, waitFor, within } from '@testing-library/react'
@@ -33,7 +39,7 @@ const complaint = (overrides: Partial<ComplaintDetail> = {}) =>
   })
 
 const show = (
-  routes: Record<string, () => Response>,
+  routes: Record<string, () => Response | Promise<Response>>,
   detail = complaint(),
   isShown = true
 ) => {
@@ -143,6 +149,22 @@ describe('ComplaintConversation', () => {
         seenUntil: SEEN_UNTIL,
       })
       expect(screen.getByRole('textbox')).toHaveValue('')
+    })
+
+    it('keeps what was written while the message was on its way', async () => {
+      const sending = deferredResponse()
+      show({ [MESSAGES]: () => sending.promise })
+
+      await write('Vamos cobrar hoje.')
+      await userEvent.type(screen.getByRole('textbox'), ' E amanhã')
+      sending.release(new Response(null, { status: 204 }))
+
+      expect(
+        await screen.findByText('Mensagem enviada pelo WhatsApp.')
+      ).toBeInTheDocument()
+      expect(screen.getByRole('textbox')).toHaveValue(
+        'Vamos cobrar hoje. E amanhã'
+      )
     })
 
     it('says not to send again when the message is out but not on the timeline yet (202)', async () => {
