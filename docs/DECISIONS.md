@@ -6,6 +6,45 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-21 — A sessão que muda em outra aba limpa o painel desta
+
+**Contexto**: as abas do navegador dividem o cookie da sessão, mas cada uma tem o seu cache. Entrar
+limpa só o cache da aba em que a pessoa entrou (entrada de 2026-12-18). Com a gaveta da reclamação, a
+aba antiga podia mostrar telefone e nome a quem não tem acesso a eles (achado do CodeRabbit no #130).
+E ela só relia a sessão depois de 5 minutos.
+
+**Decisão**:
+
+```
+volta para a aba → relê a sessão → mesma pessoa, papel e cidades?
+                                     sim → nada muda
+                                     não → apaga o cache → monta o painel do zero
+```
+
+- **`useSession` relê a sessão sempre que a aba volta a aparecer**
+  (`refetchOnWindowFocus: 'always'`). Custa uma requisição pequena por volta; o limite da API é de
+  100 por minuto.
+- **O cache é apagado antes de a sessão nova chegar à tela**, dentro da própria leitura. Num efeito,
+  haveria um render com a sessão nova e os dados antigos.
+- **`accessKey` define o que conta como mudança**: pessoa, papel e cidades. O nome não conta.
+- **O painel é remontado** (`key` no `PanelLayout`): nem um formulário preenchido passa de uma pessoa
+  para outra.
+- **Uma releitura que falha não derruba o painel.** Antes, o aviso de erro tomava a tela inteira. Com
+  uma leitura a cada volta, uma queda rápida de rede apagaria o que a pessoa estava escrevendo. A API
+  continua conferindo cada chamada.
+
+**Limite conhecido**: duas janelas lado a lado. A aba que continua visível não recebe o aviso de
+"voltou a aparecer" e só relê a sessão quando uma chamada responde 401 ou a tela é remontada.
+
+**Alternativas rejeitadas**:
+
+- **Pôr a pessoa na chave de cada consulta**: depende de ninguém esquecer na próxima, e não limpa os
+  formulários.
+- **`BroadcastChannel` entre as abas**: avisaria na hora, inclusive lado a lado, mas não cobre o que
+  muda no servidor (papel, cidades). Fica como opção se o caso das duas janelas aparecer.
+
+---
+
 ## 2026-12-21 — Gaveta da reclamação: endereço próprio e Resumo
 
 **Contexto**: segunda fatia de Reclamações. Clicar num caso da lista abre o caso numa gaveta, no
