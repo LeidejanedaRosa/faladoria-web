@@ -8,6 +8,8 @@ import {
 } from '@/test/mockFetch'
 import { createQueryWrapper } from '@/test/queryClient'
 
+import type { ReactNode } from 'react'
+
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -210,26 +212,98 @@ describe('ComplaintConversation', () => {
         hasPendingInvite: false,
       },
     })
+    const invited = complaint({
+      citizenMessaging: {
+        freeTextWindowClosesAt: '2000-01-01T00:00:00.000Z',
+        hasPendingInvite: true,
+      },
+    })
     const invite = () =>
       userEvent.click(screen.getByRole('button', { name: 'Enviar convite' }))
+    const replyArea = () => screen.getByRole('status').parentElement
+
+    /** The case as the drawer hands it in: `reload` is what its reload brings after the answer,
+     * with the invitation out, so the button gives way to the notice. */
+    const showClosed = (
+      answer: () => Response | Promise<Response>,
+      before?: ReactNode
+    ) => {
+      const fetchMock = stubApi()
+      routeApi(fetchMock, { [INVITE]: answer })
+      const view = render(
+        <>
+          {before}
+          <ComplaintConversation complaint={closed} isShown />
+        </>,
+        { wrapper: createQueryWrapper() }
+      )
+      const reload = () =>
+        view.rerender(
+          <>
+            {before}
+            <ComplaintConversation complaint={invited} isShown />
+          </>
+        )
+      return { fetchMock, reload }
+    }
 
     it('invites with what the screen showed, says so to screen readers and keeps the focus in the reply area', async () => {
-      const fetchMock = show(
-        { [INVITE]: () => new Response(null, { status: 204 }) },
-        closed
+      const { fetchMock, reload } = showClosed(
+        () => new Response(null, { status: 204 })
       )
 
       await invite()
-
       const status = await screen.findByText('Convite enviado pelo WhatsApp.')
+      reload()
+
       expect(status).toHaveClass('sr-only')
       expect(bodySentTo(fetchMock, INVITE)).toEqual({
         complaintId: 'cmp_1',
         seenUntil: SEEN_UNTIL,
       })
-      expect(document.activeElement).toBe(
-        screen.getByRole('status').parentElement
+      expect(screen.getByText(/^Convite enviado\. Quando/)).toBeInTheDocument()
+      expect(replyArea()).toHaveFocus()
+    })
+
+    it('leaves the focus where the person moved it while the invitation was on its way', async () => {
+      const inviting = deferredResponse()
+      const { reload } = showClosed(
+        () => inviting.promise,
+        <button type='button'>Fechar reclamação</button>
       )
+
+      await invite()
+      screen.getByRole('button', { name: 'Fechar reclamação' }).focus()
+      // As TanStack Query does it: the reload lands before the invitation counts as settled.
+      reload()
+      inviting.release(new Response(null, { status: 204 }))
+      expect(
+        await screen.findByText('Convite enviado pelo WhatsApp.')
+      ).toBeInTheDocument()
+
+      expect(
+        screen.getByRole('button', { name: 'Fechar reclamação' })
+      ).toHaveFocus()
+    })
+
+    it('keeps the focus on the button when it is still there to try again', async () => {
+      show(
+        {
+          [INVITE]: () =>
+            jsonResponse(
+              { statusCode: 503, code: 'INVITE_UNAVAILABLE', message: 'x' },
+              503
+            ),
+        },
+        closed
+      )
+
+      await invite()
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Enviar convite' })
+      ).toHaveFocus()
     })
 
     it('shows the 202 on screen: not to invite again', async () => {
@@ -246,25 +320,20 @@ describe('ComplaintConversation', () => {
     })
 
     it('says an invitation was already out, with the focus kept in the reply area', async () => {
-      show(
-        {
-          [INVITE]: () =>
-            jsonResponse(
-              { statusCode: 409, code: 'ALREADY_INVITED', message: 'x' },
-              409
-            ),
-        },
-        closed
+      const { reload } = showClosed(() =>
+        jsonResponse(
+          { statusCode: 409, code: 'ALREADY_INVITED', message: 'x' },
+          409
+        )
       )
 
       await invite()
-
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Já há um convite esperando a resposta da pessoa.'
       )
-      expect(document.activeElement).toBe(
-        screen.getByRole('status').parentElement
-      )
+      reload()
+
+      expect(replyArea()).toHaveFocus()
     })
   })
 })

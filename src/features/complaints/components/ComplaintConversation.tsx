@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { FormAlert, StatusMessage } from '@shared/components/ui'
 
 import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
+import { useInviteFlow } from '../hooks/useInviteFlow'
 import { useMarkAsRead } from '../hooks/useMarkAsRead'
-import { useSendInvite } from '../hooks/useSendInvite'
 import { useSendMessage } from '../hooks/useSendMessage'
 import type { ComplaintDetail } from '../services/complaintsApi'
 import { conversationOf } from '../utils/conversationOf'
@@ -33,9 +33,14 @@ export const ComplaintConversation = ({
   const [draft, setDraft] = useState('')
   const [outcome, setOutcome] = useState({ text: '', isHeard: false })
   const say = (text: string, isHeard = false) => setOutcome({ text, isHeard })
-  const replyRef = useRef<HTMLDivElement>(null)
   const send = useSendMessage(complaint)
-  const invite = useSendInvite(complaint)
+  const { invite, onInvite, replyRef } = useInviteFlow(
+    complaint,
+    (text, isHeard) => {
+      send.reset()
+      say(text, isHeard)
+    }
+  )
   useMarkAsRead(complaint, isShown)
 
   useEffect(() => {
@@ -51,19 +56,6 @@ export const ComplaintConversation = ({
         setDraft(current => (current.trim() === text ? '' : current))
         say(result ? content.sentPending : content.sent)
       },
-    })
-  }
-
-  const onInvite = () => {
-    say('')
-    send.reset()
-    invite.mutate(undefined, {
-      // The reload brings the "Convite enviado" notice: only the 202 has more to say on screen.
-      onSuccess: result =>
-        result ? say(content.invitedPending) : say(content.invited, true),
-      // The reload swaps the button for a notice (or for the reply field): the focus would fall
-      // to the page, so it waits on the reply area, which stays.
-      onSettled: () => replyRef.current?.focus(),
     })
   }
 
