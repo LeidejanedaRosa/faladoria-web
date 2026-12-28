@@ -79,6 +79,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
@@ -234,6 +235,29 @@ describe('ComplaintConversation', () => {
       expect(
         screen.queryByRole('button', { name: 'Enviar' })
       ).not.toBeInTheDocument()
+      expect(screen.getByRole('status').parentElement).toHaveFocus()
+    })
+    it('keeps the focus in the reply area when the window closes while the person types', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-28T13:29:00.000Z'))
+      show(
+        {},
+        complaint({
+          citizenMessaging: {
+            freeTextWindowClosesAt: '2026-12-28T13:30:00.000Z',
+            hasPendingInvite: false,
+          },
+        })
+      )
+      const field = screen.getByRole('textbox', {
+        name: 'Escreva para quem reclamou',
+      })
+
+      await userEvent.type(field, 'Vamos')
+      vi.setSystemTime(new Date('2026-12-28T13:31:00.000Z'))
+      await userEvent.type(field, ' cobrar')
+
+      expect(field).not.toBeInTheDocument()
       expect(screen.getByRole('status').parentElement).toHaveFocus()
     })
   })

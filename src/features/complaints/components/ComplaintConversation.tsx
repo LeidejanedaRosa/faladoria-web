@@ -86,7 +86,11 @@ export const ComplaintConversation = ({
           <ConversationReply
             messaging={complaint.citizenMessaging}
             draft={draft}
-            onDraftChange={setDraft}
+            onDraftChange={text => {
+              // Each keystroke redraws against the deadline: the form may give way under the field.
+              rescue.watch()
+              setDraft(text)
+            }}
             onSend={onSend}
             isSending={send.isPending}
             onInvite={() => {
