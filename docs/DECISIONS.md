@@ -98,6 +98,8 @@ continua visível, porque tem a mais o "não envie de novo".
   janela aparece fechada e o formulário vira o aviso, levando o botão que tinha o foco. O resgate
   saiu do `useInviteFlow` para o `useFocusRescue`, que os dois usam: guarda o controle apertado,
   espera a requisição e, se o redesenho o tirou da página, leva o foco para a área de resposta.
+  Digitar também conta: cada tecla redesenha e compara o prazo, então o campo pode dar lugar ao aviso
+  enquanto a pessoa escreve.
 - _O caso na gaveta_: o erro só toma a gaveta quando não há caso nenhum. No TanStack, o `isError`
   liga também quando só a releitura falha e o caso continua no cache. Trocar tudo pelo erro
   apagaria a resposta sendo escrita. O "sem acesso" (403/404) continua escondendo o caso.
