@@ -322,6 +322,45 @@ describe('ComplaintDrawerPage', () => {
     ).toHaveValue('')
   })
 
+  it('keeps the case and the draft on screen when only the reload fails', async () => {
+    const complaint = buildComplaintDetail({
+      isUnread: true,
+      citizenMessaging: {
+        freeTextWindowClosesAt: '2999-01-01T00:00:00.000Z',
+        hasPendingInvite: false,
+      },
+    })
+    let detail = () => jsonResponse(complaint)
+    const fetchMock = renderDrawer(() => detail())
+    routeApi(fetchMock, {
+      [DETAIL_PATH]: () => detail(),
+      [READ_PATH]: () => new Response(null, { status: 204 }),
+      '/api/complaints/messages': () =>
+        apiErrorResponse(409, 'CITIZEN_WINDOW_CLOSED'),
+    })
+    const field = await screen.findByRole('textbox', {
+      name: 'Escreva para quem reclamou',
+    })
+    await userEvent.type(field, 'Maria, vamos ligar para a UBS.')
+    detail = () => apiErrorResponse(500)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+
+    expect(
+      await screen.findByText(/Sua mensagem não foi enviada/)
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        calledPaths(fetchMock).filter(p => p === DETAIL_PATH).length
+      ).toBeGreaterThan(1)
+    )
+    await settle()
+    expect(field).toHaveValue('Maria, vamos ligar para a UBS.')
+    expect(
+      screen.queryByRole('button', { name: 'Tentar de novo' })
+    ).not.toBeInTheDocument()
+  })
+
   it('keeps the name of the person out of the browser tab', async () => {
     open(buildComplaintDetail({ curatedData: undefined }))
 

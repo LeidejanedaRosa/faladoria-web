@@ -127,7 +127,8 @@ export const ComplaintDrawerPage = () => {
       </div>
     )
   }
-  if (isRetrying || isError) {
+  // A failed reload keeps the case it already had: replacing it would drop a reply being written.
+  if (isRetrying || (isError && !complaint)) {
     return shell(
       content.title,
       <LoadError
