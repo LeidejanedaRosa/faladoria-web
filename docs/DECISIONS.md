@@ -92,6 +92,16 @@ aviso "Convite enviado…" ou volta o campo, num `409 INVITE_NOT_NEEDED`); por i
 pelo WhatsApp." vai só para o leitor de tela (`StatusMessage` ganhou `isScreenReaderOnly`); o `202`
 continua visível, porque tem a mais o "não envie de novo".
 
+**O que sobrevive a uma releitura** (2026-12-28, achados do CodeRabbit no #132):
+
+- _O foco_: o envio tem o mesmo risco do convite. Um `409 CITIZEN_WINDOW_CLOSED` relê o caso, a
+  janela aparece fechada e o formulário vira o aviso, levando o botão que tinha o foco. O resgate
+  saiu do `useInviteFlow` para o `useFocusRescue`, que os dois usam: guarda o controle apertado,
+  espera a requisição e, se o redesenho o tirou da página, leva o foco para a área de resposta.
+- _O caso na gaveta_: o erro só toma a gaveta quando não há caso nenhum. No TanStack, o `isError`
+  liga também quando só a releitura falha e o caso continua no cache. Trocar tudo pelo erro
+  apagaria a resposta sendo escrita. O "sem acesso" (403/404) continua escondendo o caso.
+
 ---
 
 ## 2026-12-21 — A sessão que muda em outra aba limpa o painel desta
