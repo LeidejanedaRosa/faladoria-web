@@ -203,6 +203,39 @@ describe('ComplaintConversation', () => {
       expect(screen.getByRole('status')).toHaveTextContent('')
       expect(screen.getByRole('textbox')).toHaveValue('Vamos cobrar hoje.')
     })
+
+    it('keeps the focus in the reply area when the reload swaps the form for the closed notice', async () => {
+      routeApi(stubApi(), {
+        [MESSAGES]: () =>
+          jsonResponse(
+            { statusCode: 409, code: 'CITIZEN_WINDOW_CLOSED', message: 'x' },
+            409
+          ),
+      })
+      const view = render(
+        <ComplaintConversation complaint={complaint()} isShown />,
+        { wrapper: createQueryWrapper() }
+      )
+
+      await write('Vamos cobrar hoje.')
+      await screen.findByRole('alert')
+      view.rerender(
+        <ComplaintConversation
+          complaint={complaint({
+            citizenMessaging: {
+              freeTextWindowClosesAt: '2000-01-01T00:00:00.000Z',
+              hasPendingInvite: false,
+            },
+          })}
+          isShown
+        />
+      )
+
+      expect(
+        screen.queryByRole('button', { name: 'Enviar' })
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('status').parentElement).toHaveFocus()
+    })
   })
 
   describe('inviting', () => {

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FormAlert, StatusMessage } from '@shared/components/ui'
 
 import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
+import { useFocusRescue } from '../hooks/useFocusRescue'
 import { useInviteFlow } from '../hooks/useInviteFlow'
 import { useMarkAsRead } from '../hooks/useMarkAsRead'
 import { useSendMessage } from '../hooks/useSendMessage'
@@ -34,12 +35,12 @@ export const ComplaintConversation = ({
   const [outcome, setOutcome] = useState({ text: '', isHeard: false })
   const say = (text: string, isHeard = false) => setOutcome({ text, isHeard })
   const send = useSendMessage(complaint)
-  const { invite, onInvite, replyRef } = useInviteFlow(
-    complaint,
-    (text, isHeard) => {
-      send.reset()
-      say(text, isHeard)
-    }
+  const { invite, onInvite } = useInviteFlow(complaint, (text, isHeard) => {
+    send.reset()
+    say(text, isHeard)
+  })
+  const rescue = useFocusRescue<HTMLDivElement>(
+    send.isPending || invite.isPending
   )
   useMarkAsRead(complaint, isShown)
 
@@ -48,6 +49,7 @@ export const ComplaintConversation = ({
   }, [isShown])
 
   const onSend = (text: string) => {
+    rescue.watch()
     say('')
     invite.reset()
     send.mutate(text, {
@@ -72,7 +74,7 @@ export const ComplaintConversation = ({
       />
       {complaint.citizenMessaging && (
         <div
-          ref={replyRef}
+          ref={rescue.areaRef}
           tabIndex={-1}
           className='flex flex-col gap-3 border-t border-slate-200 pt-5 focus:outline-none'
         >
@@ -87,7 +89,10 @@ export const ComplaintConversation = ({
             onDraftChange={setDraft}
             onSend={onSend}
             isSending={send.isPending}
-            onInvite={onInvite}
+            onInvite={() => {
+              rescue.watch()
+              onInvite()
+            }}
             isInviting={invite.isPending}
           />
         </div>
