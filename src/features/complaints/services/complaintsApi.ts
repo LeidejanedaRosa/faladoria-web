@@ -123,3 +123,11 @@ export const sendComplaintMessage = (message: NewMessage) =>
     method: 'POST',
     body: message,
   })
+
+/** Invites the person back once the 24-hour window closed, with no text to send (7.8). The same
+ * `pending` (202) as a message: it went out, and reaches the conversation in a few minutes. */
+export const sendInvite = (complaintId: string, seenUntil?: string) =>
+  apiRequest<MessageSent>('/api/complaints/invite', {
+    method: 'POST',
+    body: { complaintId, seenUntil },
+  })

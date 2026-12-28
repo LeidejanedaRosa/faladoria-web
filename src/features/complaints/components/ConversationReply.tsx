@@ -15,6 +15,8 @@ interface ConversationReplyProps {
   onDraftChange: (draft: string) => void
   onSend: (text: string) => void
   isSending: boolean
+  onInvite: () => void
+  isInviting: boolean
   now?: Date
 }
 
@@ -24,6 +26,32 @@ const Notice = ({ children }: { children: string }) => (
   </p>
 )
 
+/** Past the 24 hours: invite the person back, or wait for the invitation already out. */
+const WindowClosed = ({
+  hasPendingInvite,
+  onInvite,
+  isInviting,
+}: {
+  hasPendingInvite: boolean
+  onInvite: () => void
+  isInviting: boolean
+}) => {
+  if (hasPendingInvite) return <Notice>{content.invitePending}</Notice>
+  return (
+    <div className='flex flex-col items-start gap-3'>
+      <Notice>{content.windowClosed}</Notice>
+      <Button
+        variant='secondary'
+        onClick={onInvite}
+        isLoading={isInviting}
+        loadingText={content.inviting}
+      >
+        {content.sendInvite}
+      </Button>
+    </div>
+  )
+}
+
 /** Where the team answers. WhatsApp takes free text only within 24 hours of the person's last
  * message; past that, the person has to be invited back first. */
 export const ConversationReply = ({
@@ -32,6 +60,8 @@ export const ConversationReply = ({
   onDraftChange,
   onSend,
   isSending,
+  onInvite,
+  isInviting,
   now = new Date(),
 }: ConversationReplyProps) => {
   const fieldId = useId()
@@ -41,15 +71,13 @@ export const ConversationReply = ({
   const [error, setError] = useState('')
   const isOpen = now < new Date(messaging.freeTextWindowClosesAt)
 
-  if (!isOpen && messaging.hasPendingInvite) {
-    return <Notice>{content.invitePending}</Notice>
-  }
   if (!isOpen) {
     return (
-      <div className='flex flex-col items-start gap-3'>
-        <Notice>{content.windowClosed}</Notice>
-        <Button variant='secondary'>{content.sendInvite}</Button>
-      </div>
+      <WindowClosed
+        hasPendingInvite={messaging.hasPendingInvite}
+        onInvite={onInvite}
+        isInviting={isInviting}
+      />
     )
   }
 

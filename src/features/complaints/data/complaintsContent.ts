@@ -86,6 +86,19 @@ export const COMPLAINTS_CONTENT = {
     windowClosed:
       'Faz mais de 24 horas que a pessoa escreveu, e o WhatsApp só aceita mensagem livre dentro desse prazo. Envie um convite para retomar a conversa: quando ela responder, você pode escrever de novo.',
     sendInvite: 'Enviar convite',
+    inviting: 'Enviando convite…',
+    invited: 'Convite enviado pelo WhatsApp.',
+    invitedPending:
+      'Convite enviado pelo WhatsApp. Ele aparece na conversa em alguns minutos: não envie de novo.',
+    inviteNotNeeded:
+      'A conversa ainda está aberta: escreva a mensagem, sem precisar de convite.',
+    alreadyInvited:
+      'Já há um convite esperando a resposta da pessoa. Nada foi enviado agora.',
+    inviteDeliveryFailed:
+      'O WhatsApp não entregou o convite agora. Nada foi enviado: tente de novo.',
+    inviteUnavailable:
+      'O convite pelo WhatsApp não está disponível agora. Avise a administração.',
+    inviteFailed: 'Não foi possível enviar o convite agora. Tente de novo.',
     invitePending:
       'Convite enviado. Quando a pessoa responder, você pode escrever de novo aqui.',
   },
