@@ -42,8 +42,14 @@ gestor (sem Conversa) ──► marca ao abrir a gaveta
 - _React Hook Form + Zod na resposta_: é um campo só, com uma regra só (não pode ficar em branco). O
   formulário inteiro seria complexidade sem retorno; os formulários da aba Tratar seguem o padrão.
 - _Enviar um texto qualquer para disparar o convite_: prenderia a tela a um detalhe interno da API.
-  Pedimos `POST /api/complaints/invite` ao backend; até lá o botão "Enviar convite" não envia
-  (BACKLOG).
+  O backend criou `POST /api/complaints/invite` (#232 do backend, seção 7.8 do `docs/API.md`).
+
+**O convite** (2026-12-28): "Enviar convite" aparece com a janela fechada e sem convite pendente, e
+manda o `seenUntil`. Depois de qualquer resposta, o detalhe é lido de novo e o botão some (vira o
+aviso "Convite enviado…" ou volta o campo, num `409 INVITE_NOT_NEEDED`); por isso o foco vai para a
+área de resposta, que fica. Com `204`, o aviso amarelo já diz tudo na tela, e o "Convite enviado
+pelo WhatsApp." vai só para o leitor de tela (`StatusMessage` ganhou `isScreenReaderOnly`); o `202`
+continua visível, porque tem a mais o "não envie de novo".
 
 ---
 

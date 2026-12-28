@@ -13,17 +13,13 @@ Nenhuma no momento.
 
 - **Reclamações: próximas fatias**, na ordem. A lista por situação (DECISIONS, 2026-12-18) e a gaveta
   com o Resumo e a Conversa (DECISIONS, 2026-12-21) já existem. O backend de todas está pronto.
-  1. **Gaveta: botão "Enviar convite"** da Conversa. O botão já aparece quando a janela de 24 horas
-     do WhatsApp fechou, mas não envia nada: o backend só manda o convite quando alguém tenta enviar
-     um texto, e descarta o texto. Pedido ao backend em 2026-12-21: `POST /api/complaints/invite`
-     (DECISIONS, 2026-12-21, "A aba Conversa"). Quando a rota chegar, o botão a chama.
-  2. **Filtros** Estado → Cidade (F269) → Pessoa (`assignedTo`) → busca, no endereço como nas
+  1. **Filtros** Estado → Cidade (F269) → Pessoa (`assignedTo`) → busca, no endereço como nas
      contas.
-  3. **Gaveta: aba Tratar**: classificar com os catálogos de categorias e locais, mudar a situação
+  2. **Gaveta: aba Tratar**: classificar com os catálogos de categorias e locais, mudar a situação
      (F273), assumir o caso ou passar a alguém.
-  4. **Configurações** de categorias e locais de ocorrência.
-  5. **Gaveta: aba Histórico**, só para a admin (F275).
-  6. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
+  3. **Configurações** de categorias e locais de ocorrência.
+  4. **Gaveta: aba Histórico**, só para a admin (F275).
+  5. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
      `/api/occurrence-places/*`, `/api/complaints/update-curated-data`.
   - **Envio que cai no meio** (decisão pendente). Se a conexão cair depois que o servidor já mandou a
     mensagem, a tela diz "Tente de novo", e um segundo envio duplicaria a mensagem. O backend avisa
