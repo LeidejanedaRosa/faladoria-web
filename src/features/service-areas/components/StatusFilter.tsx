@@ -44,7 +44,10 @@ export const StatusFilter = ({ current, counts }: StatusFilterProps) => (
             >
               {label}
               {count !== undefined && (
-                <span className='ml-2 text-sm text-slate-600'>({count})</span>
+                <>
+                  {' '}
+                  <span className='ml-2 text-sm text-slate-600'>({count})</span>
+                </>
               )}
             </Link>
           </li>
