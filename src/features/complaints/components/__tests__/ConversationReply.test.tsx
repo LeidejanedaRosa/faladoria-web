@@ -17,9 +17,11 @@ const OPEN: CitizenMessaging = {
 const Reply = ({
   messaging = OPEN,
   onSend = vi.fn(),
+  onInvite = vi.fn(),
 }: {
   messaging?: CitizenMessaging
   onSend?: (text: string) => void
+  onInvite?: () => void
 }) => {
   const [draft, setDraft] = useState('')
   return (
@@ -29,6 +31,8 @@ const Reply = ({
       onDraftChange={setDraft}
       onSend={onSend}
       isSending={false}
+      onInvite={onInvite}
+      isInviting={false}
       now={NOW}
     />
   )
@@ -99,5 +103,21 @@ describe('ConversationReply', () => {
     expect(screen.getByText(/^Convite enviado/)).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('asks for the invitation when the button is pressed', async () => {
+    const onInvite = vi.fn()
+    render(
+      <Reply
+        messaging={{ ...OPEN, freeTextWindowClosesAt: NOW.toISOString() }}
+        onInvite={onInvite}
+      />
+    )
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enviar convite' })
+    )
+
+    expect(onInvite).toHaveBeenCalledOnce()
   })
 })

@@ -17,6 +17,7 @@ import { ComplaintConversation } from '../ComplaintConversation'
 
 const READ = '/api/complaints/read'
 const MESSAGES = '/api/complaints/messages'
+const INVITE = '/api/complaints/invite'
 const SEEN_UNTIL = '2026-12-21T13:40:00.000Z'
 
 const complaint = (overrides: Partial<ComplaintDetail> = {}) =>
@@ -199,6 +200,71 @@ describe('ComplaintConversation', () => {
       )
       expect(screen.getByRole('status')).toHaveTextContent('')
       expect(screen.getByRole('textbox')).toHaveValue('Vamos cobrar hoje.')
+    })
+  })
+
+  describe('inviting', () => {
+    const closed = complaint({
+      citizenMessaging: {
+        freeTextWindowClosesAt: '2000-01-01T00:00:00.000Z',
+        hasPendingInvite: false,
+      },
+    })
+    const invite = () =>
+      userEvent.click(screen.getByRole('button', { name: 'Enviar convite' }))
+
+    it('invites with what the screen showed, says so to screen readers and keeps the focus in the reply area', async () => {
+      const fetchMock = show(
+        { [INVITE]: () => new Response(null, { status: 204 }) },
+        closed
+      )
+
+      await invite()
+
+      const status = await screen.findByText('Convite enviado pelo WhatsApp.')
+      expect(status).toHaveClass('sr-only')
+      expect(bodySentTo(fetchMock, INVITE)).toEqual({
+        complaintId: 'cmp_1',
+        seenUntil: SEEN_UNTIL,
+      })
+      expect(document.activeElement).toBe(
+        screen.getByRole('status').parentElement
+      )
+    })
+
+    it('shows the 202 on screen: not to invite again', async () => {
+      show(
+        { [INVITE]: () => jsonResponse({ timelineRecord: 'pending' }, 202) },
+        closed
+      )
+
+      await invite()
+
+      const status = await screen.findByRole('status')
+      await waitFor(() => expect(status).toHaveTextContent(/não envie de novo/))
+      expect(status).not.toHaveClass('sr-only')
+    })
+
+    it('says an invitation was already out, with the focus kept in the reply area', async () => {
+      show(
+        {
+          [INVITE]: () =>
+            jsonResponse(
+              { statusCode: 409, code: 'ALREADY_INVITED', message: 'x' },
+              409
+            ),
+        },
+        closed
+      )
+
+      await invite()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Já há um convite esperando a resposta da pessoa.'
+      )
+      expect(document.activeElement).toBe(
+        screen.getByRole('status').parentElement
+      )
     })
   })
 })
