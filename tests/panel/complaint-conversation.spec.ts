@@ -58,16 +58,25 @@ const detail = (overrides: Record<string, unknown> = {}) => ({
 interface Calls {
   read: unknown[]
   messages: unknown[]
+  invites: unknown[]
+}
+
+interface Answer {
+  status: number
+  json?: unknown
 }
 
 const mockApis = async (
   page: Page,
   {
     complaint = detail(),
-    answerMessage = { status: 204 } as { status: number; json?: unknown },
+    answerMessage = { status: 204 } as Answer,
+    answerInvite = { status: 204 } as Answer,
+    // What the case looks like once an invitation went out, as the API would answer the reload.
+    afterInvite = undefined as ReturnType<typeof detail> | undefined,
   } = {}
 ) => {
-  const calls: Calls = { read: [], messages: [] }
+  const calls: Calls = { read: [], messages: [], invites: [] }
   await page.route(`${E2E_API_URL}/api/auth/get-session`, route =>
     route.fulfill({
       json: {
@@ -87,8 +96,14 @@ const mockApis = async (
   await mockComplaintCounts(page)
   await mockComplaintsList(page)
   await page.route(`${E2E_API_URL}/api/complaints/cmp_talk`, route =>
-    route.fulfill({ json: complaint })
+    route.fulfill({
+      json: (calls.invites.length && afterInvite) || complaint,
+    })
   )
+  await page.route(`${E2E_API_URL}/api/complaints/invite`, route => {
+    calls.invites.push(route.request().postDataJSON())
+    return route.fulfill(answerInvite)
+  })
   await page.route(`${E2E_API_URL}/api/complaints/read`, route => {
     calls.read.push(route.request().postDataJSON())
     return route.fulfill({ status: 204 })
@@ -248,6 +263,81 @@ test.describe('Complaint conversation', () => {
         drawer(page).getByRole('button', { name: 'Enviar convite' })
       ).toBeVisible()
       await expect(replyField(page)).toHaveCount(0)
+    })
+  })
+
+  test.describe('Inviting', () => {
+    const CLOSED = {
+      freeTextWindowClosesAt: '2026-12-19T12:52:00.000Z',
+      hasPendingInvite: false,
+    }
+    const closed = detail({ isUnread: false, citizenMessaging: CLOSED })
+    const invited = detail({
+      isUnread: false,
+      citizenMessaging: { ...CLOSED, hasPendingInvite: true },
+      timeline: [
+        ...closed.timeline,
+        {
+          kind: 'reengagementInvite',
+          description: 'Convite',
+          occurredAt: '2026-12-28T12:00:00.000Z',
+          authorName: 'Bia Rocha',
+        },
+      ],
+    })
+    const openConversation = (page: Page) =>
+      drawer(page).getByRole('tab', { name: 'Conversa' }).click()
+    const inviteButton = (page: Page) =>
+      drawer(page).getByRole('button', { name: 'Enviar convite' })
+
+    test('should invite with what the screen showed, then only say it is waiting for the answer', async ({
+      page,
+    }) => {
+      const calls = await mockApis(page, {
+        complaint: closed,
+        afterInvite: invited,
+      })
+      await goTo(page)
+      await openConversation(page)
+
+      await inviteButton(page).click()
+
+      await expect(drawer(page)).toContainText(
+        'Convite enviado. Quando a pessoa responder'
+      )
+      await expect(messages(page)).toContainText(
+        'Bia Rocha enviou um convite para retomar a conversa'
+      )
+      await expect(inviteButton(page)).toHaveCount(0)
+      // Said once on screen (the notice); the result of the click is for screen readers.
+      await expect(drawer(page).getByRole('status')).toHaveText(
+        'Convite enviado pelo WhatsApp.'
+      )
+      await expect(drawer(page).getByRole('status')).toHaveClass(/sr-only/)
+      expect(calls.invites).toEqual([
+        { complaintId: 'cmp_talk', seenUntil: SEEN_UNTIL },
+      ])
+    })
+
+    test('should keep the button and point to the administration when invitations are not set up', async ({
+      page,
+    }) => {
+      await mockApis(page, {
+        complaint: closed,
+        answerInvite: {
+          status: 503,
+          json: { statusCode: 503, code: 'INVITE_UNAVAILABLE', message: 'x' },
+        },
+      })
+      await goTo(page)
+      await openConversation(page)
+
+      await inviteButton(page).click()
+
+      await expect(drawer(page).getByRole('alert')).toHaveText(
+        'O convite pelo WhatsApp não está disponível agora. Avise a administração.'
+      )
+      await expect(inviteButton(page)).toBeVisible()
     })
   })
 
