@@ -166,7 +166,7 @@ test.describe('Team page', () => {
         page
           .getByRole('navigation', { name: 'Pastas do painel' })
           .getByRole('link', { name: /^Reclamações/ })
-      ).toHaveText('Reclamações2em aberto')
+      ).toHaveAccessibleName('Reclamações 2 em aberto')
     })
 
     test('should tell another role the page is not for them', async ({

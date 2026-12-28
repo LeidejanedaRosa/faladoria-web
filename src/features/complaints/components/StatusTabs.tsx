@@ -125,19 +125,23 @@ export const StatusTabs = ({
             <FolderEar isActive={isActive} />
             <span className='relative'>{group.label}</span>
             {/* The number stays in the name ("Em aberto 2 casos"): voice control users say
-                what they see (WCAG 2.5.3). */}
+                what they see (WCAG 2.5.3). The spaces are real so the name doesn't
+                hinge on the flex layout (an inline span would glue "aberto2casos"). */}
             {count !== undefined && (
-              <span
-                className={cn(
-                  'relative text-sm font-semibold tabular-nums',
-                  isActive ? 'text-purple-dark' : 'text-slate-600'
-                )}
-              >
-                {count}
-                <span className='sr-only'>
-                  {COMPLAINTS_CONTENT.casesUnit(count)}
+              <>
+                {' '}
+                <span
+                  className={cn(
+                    'relative text-sm font-semibold tabular-nums',
+                    isActive ? 'text-purple-dark' : 'text-slate-600'
+                  )}
+                >
+                  {count}{' '}
+                  <span className='sr-only'>
+                    {COMPLAINTS_CONTENT.casesUnit(count)}
+                  </span>
                 </span>
-              </span>
+              </>
             )}
           </button>
         )

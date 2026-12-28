@@ -6,6 +6,47 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-28 — jsdom 31 e espaços reais nos nomes acessíveis
+
+**Contexto**: o `pnpm audit --audit-level high` do CI passou a falhar com duas falhas novas, ambas em
+dependências só de desenvolvimento: `parse5` 7 (vindo do jsdom 25) e `es-toolkit` 1.52 (vindo do
+commitlint). O check "Dependências e segredos" é obrigatório no ruleset, então travou todo PR.
+
+**Decisão**:
+
+- **`es-toolkit`**: só o lockfile foi atualizado (`pnpm update es-toolkit --depth Infinity`). O
+  commitlint aceita `^1.46.0`, e a 1.54 já corrige a falha.
+- **`parse5`**: o jsdom subiu de 25 para 31, que usa o `parse5` 8.1.1.
+- **Espaços reais entre os pedaços de cada nome acessível** (abas de status, pastas do painel,
+  filtro de cidades e opção indisponível do Combobox). O espaço entra como irmão do elemento
+  (`<>{' '}<span>…</span></>`), não dentro dele: o cálculo do nome apara as bordas do texto de
+  cada filho, então um espaço dentro do `span` some.
+
+```
+                         span é...                     nome
+navegador real           bloco (item de um flex)       "Em aberto 2 casos"
+jsdom 25 (sem CSS)       bloco (padrão errado)         "Em aberto 2 casos"  ← acertava por sorte
+jsdom 31 (sem CSS)       inline (padrão correto)       "Em aberto2casos"
+com o espaço no HTML     qualquer um                   "Em aberto 2 casos"
+```
+
+Os espaços não mudam a tela: espaço solto entre itens de um flex não é desenhado (prints de antes
+e depois idênticos). O E2E das pastas passou a conferir o nome acessível, não o texto.
+
+**Alternativas rejeitadas**:
+
+- **Ignorar o alerta do `parse5` por um tempo** (`auditConfig.ignoreGhsas`): libera o CI, mas esconde
+  um alerta e só adia o upgrade.
+- **Forçar o `parse5` 8 no jsdom 25** por `overrides`: o `parse5` 8 é só ESM, e o jsdom 25 não foi
+  feito para ele.
+- **Mudar o esperado dos testes para `Em aberto2casos`**: o teste passaria a afirmar algo que nenhum
+  navegador anuncia.
+
+**Raciocínio**: o nome que o leitor de tela anuncia não deve depender de uma classe do Tailwind. Foi
+assim que nasceu o "ConversaNova" (TROUBLESHOOTING): lá o botão não era `flex`.
+
+---
+
 ## 2026-12-21 — A aba Conversa: quando o caso vira lido, e o que fica guardado no envio
 
 **Contexto**: a gaveta da reclamação ganhou a barra de abas (Resumo, Conversa) e, com ela, as duas

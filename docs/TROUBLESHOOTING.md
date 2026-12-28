@@ -4,6 +4,24 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## Testes de nome acessível quebram ao subir o jsdom de 25 para 31
+
+**Data**: 2026-12-28
+
+**Sintoma**: 15 testes unitários falharam com nomes colados, como `Em aberto2casos`,
+`Equipe2contas ativas` e `Varginhajá atendida`. No E2E, nos navegadores, os mesmos nomes saíam com
+espaço.
+
+**Causa raiz**: o nome acessível só ganha espaço entre pedaços que são bloco. O jsdom não carrega
+CSS. O 25 dizia que todo `span` era bloco, por engano. O 31 diz que é inline, que é o padrão
+correto. No navegador, quem transforma o `span` em bloco é o `flex` do Tailwind, que o jsdom não vê.
+
+**Solução**: um espaço real no HTML, como irmão do elemento: `<>{' '}<span>…</span></>`. Um espaço
+dentro do `span` (`<span> 2</span>`) não basta, porque o cálculo do nome apara as bordas do texto de
+cada filho. Decisão completa no DECISIONS.md, entrada de 2026-12-28.
+
+---
+
 ## O selo "Nova" colava no nome da aba ("ConversaNova")
 
 **Data**: 2026-12-21
