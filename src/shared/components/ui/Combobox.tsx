@@ -78,7 +78,10 @@ const ComboboxOption = ({
   >
     {option}
     {isDisabled && disabledLabel && (
-      <span className='text-sm text-slate-600'>{disabledLabel}</span>
+      <>
+        {' '}
+        <span className='text-sm text-slate-600'>{disabledLabel}</span>
+      </>
     )}
   </li>
 )

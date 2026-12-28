@@ -78,11 +78,17 @@ const Folder = ({ id, count }: FolderProps) => {
             )}
           />
           <span className='text-base font-semibold'>{title}</span>
+          {/* Real spaces: the link's name stays "Equipe 2 contas ativas" whatever the layout. */}
           {count !== undefined && (
-            <span className='flex flex-wrap items-baseline justify-end gap-x-1.5 sm:justify-start'>
-              <span className='text-xl font-semibold sm:text-2xl'>{count}</span>
-              <span className='text-base lg:text-sm'>{caption(count)}</span>
-            </span>
+            <>
+              {' '}
+              <span className='flex flex-wrap items-baseline justify-end gap-x-1.5 sm:justify-start'>
+                <span className='text-xl font-semibold sm:text-2xl'>
+                  {count}
+                </span>{' '}
+                <span className='text-base lg:text-sm'>{caption(count)}</span>
+              </span>
+            </>
           )}
         </>
       )}

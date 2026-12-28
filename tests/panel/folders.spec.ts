@@ -72,12 +72,16 @@ test.describe('Panel folders', () => {
       await mockApis(page)
       await open(page)
 
-      await expect(folder(page, 'Reclamações')).toHaveText(
-        'Reclamações2em aberto'
+      await expect(folder(page, 'Reclamações')).toHaveAccessibleName(
+        'Reclamações 2 em aberto'
       )
       // Rita is deactivated: she is listed, but not counted.
-      await expect(folder(page, 'Equipe')).toHaveText('Equipe2contas ativas')
-      await expect(folder(page, 'Gestores')).toHaveText('Gestores1conta ativa')
+      await expect(folder(page, 'Equipe')).toHaveAccessibleName(
+        'Equipe 2 contas ativas'
+      )
+      await expect(folder(page, 'Gestores')).toHaveAccessibleName(
+        'Gestores 1 conta ativa'
+      )
     })
 
     test('should list only the managers in the managers folder', async ({
