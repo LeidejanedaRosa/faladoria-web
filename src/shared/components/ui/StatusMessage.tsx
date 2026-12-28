@@ -6,6 +6,8 @@ const TONES = {
 interface StatusMessageProps {
   message: string
   tone?: keyof typeof TONES
+  /** Announced to screen readers only: when the screen already shows the news another way. */
+  isScreenReaderOnly?: boolean
 }
 
 /**
@@ -15,11 +17,14 @@ interface StatusMessageProps {
 export const StatusMessage = ({
   message,
   tone = 'success',
+  isScreenReaderOnly = false,
 }: StatusMessageProps) => (
   <p
     role='status'
     className={
-      message ? `rounded-lg border p-3 text-base ${TONES[tone]}` : 'sr-only'
+      message && !isScreenReaderOnly
+        ? `rounded-lg border p-3 text-base ${TONES[tone]}`
+        : 'sr-only'
     }
   >
     {message}
