@@ -141,6 +141,32 @@ describe('ConversationAttachment', () => {
     ).toBeInTheDocument()
   })
 
+  it('hands the focus back to the button when the expired file goes away', async () => {
+    show(image)
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir imagem' }))
+    expect(await screen.findByRole('link')).toHaveFocus()
+
+    fireEvent.error(screen.getByRole('img'))
+
+    expect(
+      await screen.findByRole('button', { name: 'Abrir imagem' })
+    ).toHaveFocus()
+  })
+
+  it('leaves the focus where the person went while the link was on the way', async () => {
+    const pending = deferredResponse()
+    show(image, () => pending.promise)
+    const reply = document.body.appendChild(document.createElement('textarea'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir imagem' }))
+    reply.focus()
+    pending.release(linkTo('image'))
+
+    expect(await screen.findByRole('img')).toBeInTheDocument()
+    expect(reply).toHaveFocus()
+    reply.remove()
+  })
+
   it('never puts a link other than https in the page', async () => {
     const { container } = show(image, () =>
       linkTo('image', 'javascript:alert(1)')
