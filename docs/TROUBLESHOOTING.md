@@ -4,6 +4,23 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## O evento `download` não chega no WebKit do Playwright
+
+**Data**: 2026-12-29
+
+**Sintoma**: o E2E "baixa o documento" esperava `page.waitForEvent('download')` e estourava o tempo
+no `webkit` e no `Mobile Safari`. No Chromium, no Firefox e no Mobile Chrome, o download chegava.
+
+**Causa raiz**: o WebKit do Playwright não emite o evento para uma resposta simulada com
+`route.fulfill`, mesmo com `Content-Disposition: attachment`. Com um servidor de verdade, emite: um
+script isolado baixou `documento.pdf` nos dois motores. O código do painel está certo. Servir o
+arquivo de um servidor local não resolve, porque ele seria `http`, e o painel só aceita link `https`.
+
+**Solução**: no WebKit, o teste confere o pedido do arquivo (`waitForRequest`); nos outros
+projetos, o download inteiro, com o nome do arquivo.
+
+---
+
 ## O foco no `<audio controls>` falha no teste unitário
 
 **Data**: 2026-12-29
