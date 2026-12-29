@@ -36,6 +36,7 @@ export {
   HomeIcon,
   HeartIcon,
   LocationIcon,
+  TagIcon,
   LockIcon,
   MegaphoneIcon,
   MenuIcon,

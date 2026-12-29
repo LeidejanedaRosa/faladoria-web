@@ -16,9 +16,12 @@ describe('navItemsFor', () => {
     expect(paths(role, 'main')).toEqual(['/dashboard'])
   })
 
-  it('puts the served cities under settings, for the administration only', () => {
-    expect(paths('admin', 'settings')).toEqual(['/dashboard/cidades'])
-    expect(paths('admin', 'main')).not.toContain('/dashboard/cidades')
+  it('puts the cities and the classifications under settings, for the administration only', () => {
+    expect(paths('admin', 'settings')).toEqual([
+      '/dashboard/cidades',
+      '/dashboard/classificacoes',
+    ])
+    expect(paths('admin', 'main')).not.toContain('/dashboard/classificacoes')
     expect(paths('assistant', 'settings')).toEqual([])
     expect(paths('manager', 'settings')).toEqual([])
   })
