@@ -128,7 +128,8 @@ const mockApis = async (page: Page, { unavailable = false } = {}) => {
       })
     }
   )
-  await page.route(`${FILES_URL}/**`, route => {
+  // On the context: the full-size tab is another page, which page.route would not reach.
+  await page.context().route(`${FILES_URL}/**`, route => {
     const id = new URL(route.request().url()).pathname.slice(1)
     if (id === 'att_img') {
       return route.fulfill({ body: PIXEL, contentType: 'image/png' })
@@ -194,6 +195,23 @@ test.describe('Complaint attachments', () => {
       expect(asked).toEqual([
         { complaintId: 'cmp_files', attachmentId: 'att_img' },
       ])
+    })
+
+    test('should open the full size in a new tab with a fresh link, cut off from the panel', async ({
+      page,
+    }) => {
+      const asked = await mockApis(page)
+      const drawer = await openConversation(page)
+      await drawer.getByRole('button', { name: 'Abrir imagem' }).click()
+
+      const [tab] = await Promise.all([
+        page.waitForEvent('popup'),
+        drawer.getByRole('button', { name: /Abrir em tamanho real/ }).click(),
+      ])
+
+      await expect(tab).toHaveURL(`${FILES_URL}/att_img`)
+      expect(await tab.evaluate(() => window.opener)).toBeNull()
+      expect(asked).toHaveLength(2)
     })
 
     test('should download a document and say so, keeping the panel open', async ({
