@@ -92,11 +92,11 @@ src/
 │   ├── complaints/        # Complaints file on the panel home: one folder tab per status group, the filters (place and assignee, in the address), the open folder's list (GET /api/complaints), and a case's drawer (/dashboard/reclamacoes/:complaintId) with Resumo and Conversa tabs
 │   │   ├── components/    # ComplaintFile (tabs + panel; gets the viewer and counts as props), ComplaintFilters (state → city → assignee; behind a toggle on the phone), StatusTabs (folder tabs, scroll to the open one), ComplaintList, ComplaintItem, ComplaintStatusBadge, TeamSummary / ManagerSummary (drawer), DetailList, ComplaintConversation (thread + reply, keeps the draft), ConversationThread, ConversationReply (24h WhatsApp window)
 │   │   ├── data/          # complaintsContent, statusGroups (which statuses each folder holds; the manager's folders), complaintRoutes
-│   │   ├── hooks/         # useComplaints (cursor pages per folder), useComplaint (one case), useStatusTab (?situacao= in the address), useComplaintFilters (?estado=&cidade=&responsavel=, options per role) and useComplaintPlace (the place for the counts), useMarkAsRead (POST /read with seenUntil once the news is on screen), useSendMessage, useSendInvite, useInviteFlow (invite + outcome), useFocusRescue (focus to the reply area when a reload removes the pressed control)
+│   │   ├── hooks/         # useComplaints (cursor pages per folder), useComplaint (one case), useStatusTab (?situacao= in the address), useComplaintFilters (?estado=&cidade=&responsavel=, options per role) and useComplaintListFilter (the same filter for the folder counts), useMarkAsRead (POST /read with seenUntil once the news is on screen), useSendMessage, useSendInvite, useInviteFlow (invite + outcome), useFocusRescue (focus to the reply area when a reload removes the pressed control)
 │   │   ├── pages/         # ComplaintDrawerPage (lazy chunk, child route of the panel home)
 │   │   ├── services/      # /api/complaints, /api/complaints/:id, /api/complaints/read, /api/complaints/messages, /api/complaints/invite
 │   │   ├── utils/         # complaintFilters (valid values, filter → API query), describeComplaint (title, place, assignee), formatReceivedAt (Brasília time), formatPhone, conversationOf (WhatsApp entries, the complaint first), sendErrorMessage, inviteErrorMessage
-│   │   └── index.ts       # Public API (ComplaintFile, useComplaintPlace)
+│   │   └── index.ts       # Public API (ComplaintFile, useComplaintListFilter)
 │   └── notifications/     # future: one feature per API domain
 └── shared/
     ├── components/
