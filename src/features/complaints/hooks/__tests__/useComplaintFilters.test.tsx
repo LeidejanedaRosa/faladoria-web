@@ -187,6 +187,47 @@ describe('useComplaintFilters', () => {
       expect(search).toBe('?situacao=em-analise')
     })
   })
+
+  describe('when the choices fail to load', () => {
+    it('drops the values it cannot confirm, so the fields agree with the list', async () => {
+      const fetchMock = stubApi()
+      routeApi(fetchMock, {
+        '/api/service-areas': () => jsonResponse({ message: 'x' }, 500),
+        '/api/users': () => jsonResponse({ message: 'x' }, 500),
+      })
+      const { result } = renderHook(() => useComplaintFilters(ADMIN), {
+        wrapper: wrapperAt('/dashboard?estado=MG&responsavel=usr_ana'),
+      })
+      expect(result.current.filters).toEqual({
+        state: 'MG',
+        city: '',
+        assignee: 'usr_ana',
+      })
+
+      await waitFor(() =>
+        expect(result.current.filters).toEqual({
+          state: '',
+          city: '',
+          assignee: '',
+        })
+      )
+      expect(search).toBe('?estado=MG&responsavel=usr_ana')
+    })
+
+    it('keeps the fixed choices, which need no list', async () => {
+      const fetchMock = stubApi()
+      routeApi(fetchMock, {
+        '/api/service-areas': () => jsonResponse({ message: 'x' }, 500),
+        '/api/users': () => jsonResponse({ message: 'x' }, 500),
+      })
+      const { result } = renderHook(() => useComplaintFilters(ADMIN), {
+        wrapper: wrapperAt('/dashboard?responsavel=comigo'),
+      })
+
+      await waitFor(() => expect(result.current.options.people).toEqual([]))
+      expect(result.current.filters.assignee).toBe('comigo')
+    })
+  })
 })
 
 describe('useComplaintPlace', () => {

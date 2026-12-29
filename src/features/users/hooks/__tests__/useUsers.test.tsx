@@ -110,6 +110,31 @@ describe('useTeamMembers', () => {
     )
   })
 
+  it('marks as closed only a deactivated account, not one still on its first access', async () => {
+    const NEW = buildUser({
+      id: 'usr_new',
+      name: 'Nina Reis',
+      status: 'pendingFirstAccess',
+    })
+    const EXPIRED = buildUser({
+      id: 'usr_old',
+      name: 'Otávio Luz',
+      status: 'temporaryCredentialExpired',
+    })
+    fakeUsersApi(stubApi(), { users: [NEW, EXPIRED] })
+
+    const { result } = renderHook(() => useTeamMembers(true), {
+      wrapper: createQueryWrapper(),
+    })
+
+    await waitFor(() =>
+      expect(result.current.data?.map(member => member.isDeactivated)).toEqual([
+        false,
+        false,
+      ])
+    )
+  })
+
   it('asks nothing when the caller may not read the accounts', async () => {
     const fetchMock = stubApi()
 
