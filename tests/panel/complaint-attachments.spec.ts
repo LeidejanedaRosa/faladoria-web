@@ -185,9 +185,12 @@ test.describe('Complaint attachments', () => {
         name: 'Imagem enviada por Maria Aparecida',
       })
       await expect(picture).toBeVisible()
+      // `complete` alone is true for a broken image too: a decoded one has a width.
       await expect
-        .poll(() => picture.evaluate(img => (img as HTMLImageElement).complete))
-        .toBe(true)
+        .poll(() =>
+          picture.evaluate(img => (img as HTMLImageElement).naturalWidth)
+        )
+        .toBeGreaterThan(0)
       expect(asked).toEqual([
         { complaintId: 'cmp_files', attachmentId: 'att_img' },
       ])
@@ -195,14 +198,23 @@ test.describe('Complaint attachments', () => {
 
     test('should download a document and say so, keeping the panel open', async ({
       page,
+      browserName,
     }) => {
       await mockApis(page)
       const drawer = await openConversation(page)
-      const file = page.waitForRequest(`${FILES_URL}/att_doc`)
+      // Playwright's WebKit fires no download event for a mocked answer (a real server's does):
+      // there, the file request is what can be checked (docs/TROUBLESHOOTING.md).
+      const download =
+        browserName === 'webkit'
+          ? page.waitForRequest(`${FILES_URL}/att_doc`)
+          : page.waitForEvent('download')
 
       await drawer.getByRole('button', { name: 'Baixar documento' }).click()
 
-      await file
+      const started = await download
+      if ('suggestedFilename' in started) {
+        expect(started.suggestedFilename()).toBe('documento.pdf')
+      }
       await expect(drawer.getByText('O download começou.')).toBeVisible()
       await expect(page).toHaveURL(/cmp_files/)
     })
