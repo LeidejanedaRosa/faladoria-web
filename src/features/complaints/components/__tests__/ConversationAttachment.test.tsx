@@ -108,6 +108,9 @@ describe('ConversationAttachment', () => {
       expect(container.querySelector('audio')).toHaveAttribute('src', FILE_URL)
     )
     expect(container.querySelector('audio')).toHaveAttribute('controls')
+    expect(
+      screen.queryByRole('button', { name: 'Ouvir áudio' })
+    ).not.toBeInTheDocument()
   })
 
   it('says it is opening while the link is on the way', async () => {
