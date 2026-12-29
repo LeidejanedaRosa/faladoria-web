@@ -127,12 +127,21 @@ describe('ComplaintFilters', () => {
     expect(handlers.onClear).toHaveBeenCalled()
   })
 
-  it('says why the folders lose their numbers once a person is chosen', () => {
-    show({ ...NONE, assignee: MINE })
+  it('keeps the person field waiting while the team loads, instead of reading "Todos"', () => {
+    show(
+      { ...NONE, assignee: 'usr_ana' },
+      { ...ADMIN_OPTIONS, people: undefined }
+    )
 
-    expect(
-      screen.getByText(/Os números das pastas não aparecem/)
-    ).toBeInTheDocument()
+    expect(field('Responsável')).toBeDisabled()
+    expect(field('Responsável')).toHaveDisplayValue('Carregando…')
+  })
+
+  it('opens the person field once the team is in, on the chosen person', () => {
+    show({ ...NONE, assignee: 'usr_ana' })
+
+    expect(field('Responsável')).toBeEnabled()
+    expect(field('Responsável')).toHaveDisplayValue('Ana Souza')
   })
 
   it('opens and closes the fields behind the phone button, counting the place once', async () => {

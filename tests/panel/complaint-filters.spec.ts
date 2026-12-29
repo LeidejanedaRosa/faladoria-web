@@ -111,7 +111,7 @@ test.describe('Complaint filters', () => {
       await expect(field(page, 'Estado')).toHaveValue('')
     })
 
-    test('should ask for an assignee by id, hiding the folder numbers that count everyone', async ({
+    test('should ask the list and the folder numbers for the same assignee', async ({
       page,
     }) => {
       const asked = await openAsAdmin(page)
@@ -122,10 +122,8 @@ test.describe('Complaint filters', () => {
       await expect
         .poll(() => asked.list)
         .toContain('?status=open&assignment=mine')
-      await expect(tab(page, 'Em aberto')).not.toHaveAccessibleName(/\d/)
-      await expect(
-        page.getByText('Os números das pastas não aparecem')
-      ).toBeVisible()
+      await expect.poll(() => asked.counts).toContain('?assignment=mine')
+      await expect(tab(page, 'Em aberto')).toHaveAccessibleName(/\d/)
       await expect(
         field(page, 'Responsável').getByRole('option', {
           name: 'Rui Lima (conta desativada)',

@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   type FilterViewer,
   useComplaintFilters,
-  useComplaintPlace,
+  useComplaintListFilter,
 } from '../useComplaintFilters'
 
 const CAMPINAS = buildServiceArea({
@@ -230,16 +230,21 @@ describe('useComplaintFilters', () => {
   })
 })
 
-describe('useComplaintPlace', () => {
-  it('gives the counts only the place, never the person', () => {
+describe('useComplaintListFilter', () => {
+  it('gives the counts the same filter as the list, person included', () => {
     stubApi()
 
-    const { result } = renderHook(() => useComplaintPlace(ASSISTANT), {
+    const { result } = renderHook(() => useComplaintListFilter(ASSISTANT), {
       wrapper: wrapperAt(
         '/dashboard?estado=MG&cidade=Varginha&responsavel=comigo'
       ),
     })
 
-    expect(result.current).toEqual({ state: 'MG', city: 'Varginha' })
+    expect(result.current).toEqual({
+      state: 'MG',
+      city: 'Varginha',
+      assignment: 'mine',
+      assignedTo: undefined,
+    })
   })
 })

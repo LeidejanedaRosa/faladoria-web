@@ -363,16 +363,16 @@ describe('ComplaintFile', () => {
       ).toBe(false)
     })
 
-    it('hides the folder numbers with a person chosen: they count every case', () => {
+    it('keeps the folder numbers with a person chosen: the counts follow the same filter', () => {
       answerByStatus(stubApi())
       renderFile({ at: '/dashboard?responsavel=comigo' })
 
       expectTabs([
-        'Em aberto',
-        'Em análise',
-        'Em andamento',
-        'Concluídas',
-        'Encerradas',
+        'Em aberto 2 casos',
+        'Em análise 3 casos',
+        'Em andamento 5 casos',
+        'Concluídas 13 casos',
+        'Encerradas 1 caso',
       ])
     })
   })

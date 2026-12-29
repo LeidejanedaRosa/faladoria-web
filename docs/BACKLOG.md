@@ -19,13 +19,9 @@ Nenhuma no momento.
   3. **Gaveta: aba Histórico**, só para a admin (F275).
   4. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
      `/api/occurrence-places/*`, `/api/complaints/update-curated-data`.
-  - **Filtros: o que falta do backend** (pedido em 2026-12-29). Os filtros de lugar e responsável
-    já existem (DECISIONS, 2026-12-29).
-    - **Números das pastas com um responsável escolhido**: o `/api/complaints/counts` só aceita
-      `state`/`city`. Quando aceitar `assignedTo`/`assignment`, as pastas voltam a mostrar os
-      números com o responsável escolhido, e o aviso sai.
-    - **Busca por texto** (`q`): não existe na API. Filtrar só a página carregada mentiria sobre
-      os casos que ainda não vieram. Para o gestor, nunca pelo telefone.
+  - **Busca por texto nas reclamações** (depois do MVP, F315 no backend). Não existe na API.
+    Filtrar só a página carregada mentiria sobre os casos que ainda não vieram. Para o gestor,
+    nunca pelo telefone.
   - **Envio que cai no meio** (decisão pendente). Se a conexão cair depois que o servidor já mandou a
     mensagem, a tela diz "Tente de novo", e um segundo envio duplicaria a mensagem. O backend avisa
     quem enviou quando não consegue confirmar (notificação). A frase da tela pode ficar mais

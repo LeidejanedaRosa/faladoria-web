@@ -11,7 +11,7 @@ import { createQueryWrapper } from '@/test/queryClient'
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { type CountsPlace, isTeamCounts } from '../../services/complaintCounts'
+import { type CountsFilter, isTeamCounts } from '../../services/complaintCounts'
 import { useComplaintCounts } from '../useComplaintCounts'
 
 afterEach(() => {
@@ -46,26 +46,30 @@ describe('useComplaintCounts', () => {
     expect(result.current.data).toBeUndefined()
   })
 
-  it('narrows the counts to a place, and keeps each place in its own cache entry', async () => {
+  it('narrows the counts with the list filter, and keeps each filter in its own cache entry', async () => {
     const fetchMock = stubApi()
     fetchMock.mockImplementation(async () => jsonResponse(MANAGER_COUNTS))
 
     const { result, rerender } = renderHook(
-      (place: CountsPlace) => useComplaintCounts(place),
+      (filter: CountsFilter) => useComplaintCounts(filter),
       {
         wrapper: createQueryWrapper(),
-        initialProps: { state: 'MG', city: 'Varginha' } as CountsPlace,
+        initialProps: {
+          state: 'MG',
+          city: 'Varginha',
+          assignedTo: 'usr_ana',
+        } as CountsFilter,
       }
     )
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
-    rerender({ state: 'MG' })
+    rerender({ state: 'MG', assignment: 'unassigned' })
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
 
     expect(requestedUrl(fetchMock)).toBe(
-      `${TEST_API_URL}/api/complaints/counts?state=MG&city=Varginha`
+      `${TEST_API_URL}/api/complaints/counts?state=MG&city=Varginha&assignedTo=usr_ana`
     )
     expect(requestedUrl(fetchMock, 1)).toBe(
-      `${TEST_API_URL}/api/complaints/counts?state=MG`
+      `${TEST_API_URL}/api/complaints/counts?state=MG&assignment=unassigned`
     )
   })
 })
