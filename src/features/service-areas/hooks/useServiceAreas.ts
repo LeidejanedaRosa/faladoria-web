@@ -7,8 +7,10 @@ import {
 
 export const SERVICE_AREAS_QUERY_KEY = ['service-areas'] as const
 
-export const useServiceAreas = (status: ServiceAreaStatus) =>
+/** `enabled: false` for a caller who may not read the list (only the admin may). */
+export const useServiceAreas = (status: ServiceAreaStatus, enabled = true) =>
   useQuery({
     queryKey: [...SERVICE_AREAS_QUERY_KEY, status],
     queryFn: ({ signal }) => fetchServiceAreas(status, signal),
+    enabled,
   })
