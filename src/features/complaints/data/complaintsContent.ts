@@ -43,10 +43,9 @@ export const COMPLAINTS_CONTENT = {
     anyone: 'Todos',
     mine: 'Comigo',
     unassigned: 'Sem responsável',
+    loadingPeople: 'Carregando…',
     closedAccount: (name: string) => `${name} (conta desativada)`,
     clear: 'Limpar filtros',
-    countsHidden:
-      'Os números das pastas não aparecem com um responsável escolhido: eles contam todos os casos.',
   },
   loading: 'Carregando as reclamações',
   loadError: 'Não foi possível carregar as reclamações agora.',

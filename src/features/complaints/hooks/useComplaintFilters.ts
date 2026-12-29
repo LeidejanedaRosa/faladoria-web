@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom'
 
 import {
   type ComplaintFilters,
+  listFilterOf,
   MINE,
   type Places,
   placesOf,
@@ -102,8 +103,6 @@ export const useComplaintFilters = (viewer: FilterViewer) => {
   }
 }
 
-/** The chosen place only, for the folder counts: they follow the place, not the person. */
-export const useComplaintPlace = (viewer: FilterViewer) => {
-  const { state, city } = useComplaintFilters(viewer).filters
-  return { state: state || undefined, city: (state && city) || undefined }
-}
+/** The list's filter, for the folder counts: the same query makes each number match the list. */
+export const useComplaintListFilter = (viewer: FilterViewer) =>
+  listFilterOf(useComplaintFilters(viewer).filters)

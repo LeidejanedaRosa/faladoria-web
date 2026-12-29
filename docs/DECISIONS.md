@@ -61,6 +61,40 @@ sem `attachment`      nenhum                     "Enviou um anexo que não pode 
 
 ---
 
+## 2026-12-29 — Números das pastas com o filtro inteiro (F314)
+
+**Contexto**: os filtros das reclamações (entrada abaixo) escondiam os números das pastas quando
+havia um responsável escolhido, porque o `/api/complaints/counts` só filtrava por lugar. O backend
+passou a aceitar no `/counts` os mesmos `assignment` e `assignedTo` da lista (F314).
+
+**Decisão**:
+
+```
+chamada do /counts                       filtro                   usada em
+cartões "O que precisa de você"          nenhum                   caixa de entrada de quem entrou
+pasta "Reclamações" do topo              nenhum                   total em aberto
+abas da lista                            o mesmo da lista         cada número bate com a lista
+```
+
+- **As abas pedem o `/counts` com o filtro inteiro da lista** (`useComplaintListFilter`): estado,
+  cidade e responsável. O aviso "os números não aparecem" saiu.
+- **Os cartões e a pasta do topo continuam sem filtro.** Com um responsável, o backend conta
+  `assignedToMe` e `unassigned` como interseção (0 para outra pessoa): esses números só servem para
+  as abas filtradas, não para a caixa de entrada de quem entrou.
+- **O campo Responsável espera desabilitado, dizendo "Carregando…", enquanto a equipe carrega.**
+  Antes da lista chegar, uma pessoa vinda do endereço ainda não tem opção, e o campo mostraria
+  "Todos" sobre uma lista já filtrada por ela.
+- **O merge do web espera o F314 na `main` do backend.** Antes dele, o `/counts` ignora o
+  responsável e os números das abas contariam todos os casos.
+
+**Alternativas rejeitadas**:
+
+- **Campo desabilitado mostrando "Todos"**: impede a troca, mas continua dizendo algo falso.
+- **Uma chamada só do `/counts` para cartões e abas**: com filtro, os cartões mostrariam a
+  interseção, não a caixa de entrada.
+
+---
+
 ## 2026-12-29 — Filtros das reclamações: lugar e responsável, no endereço
 
 **Contexto**: a lista de reclamações da página inicial do painel mostrava todos os casos de cada
@@ -83,12 +117,15 @@ endereço                      lista (GET /api/complaints)         números das 
   e vai junto num link. As trocas usam `replace`, para o Voltar não passar por cada escolha.
 - **Valor do endereço que não existe nas opções é ignorado** (`validFilters`): estado sem cidade
   atendida, cidade de outro estado, pessoa que não está na lista. Enquanto as opções carregam, o
-  valor fica, para o recarregar não apagar o filtro.
+  valor fica, para o recarregar não apagar o filtro. Se a lista de opções falha, ela conta como
+  vazia: o valor que não dá para confirmar é ignorado, e os campos não mostram "Todos" sobre uma
+  lista ainda filtrada. O endereço guarda o valor para a próxima visita.
 - **Cada filtro é uma entrada própria no cache** (o objeto entra na chave da query): voltar a um
   filtro já visto mostra a lista na hora.
 - **Os números das pastas seguem só o lugar.** Com um responsável escolhido, o `/counts` contaria
   todos os casos, e o número da pasta mentiria sobre a lista ao lado. Os números somem e um aviso
-  explica o porquê, até o backend aceitar o responsável (BACKLOG).
+  explica o porquê, até o backend aceitar o responsável. _Substituído pela entrada "Números das
+  pastas com o filtro inteiro", acima._
 - **Quem vê cada campo**: a admin escolhe entre as cidades atendidas e a equipe (admins e
   assistentes, contas desativadas marcadas). A assistente e o gestor escolhem entre as próprias
   cidades; o gestor não tem o campo Responsável. Estado só aparece com mais de um estado, e Cidade

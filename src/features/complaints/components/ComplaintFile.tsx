@@ -48,11 +48,10 @@ export const ComplaintFile = ({
   const { filters } = complaintFilters
   // The counts know the place but not the person: with one chosen, a number would contradict the
   // list below it, so the tabs show none.
-  const shownCounts = filters.assignee ? undefined : countsByStatus
   // Stable between renders: the tabs measure themselves again only when the numbers change.
   const counts = useMemo(
-    () => countsOf(groups, shownCounts),
-    [groups, shownCounts]
+    () => countsOf(groups, countsByStatus),
+    [groups, countsByStatus]
   )
   const { active, select } = useStatusTab(groups)
   const panelId = `${baseId}-panel`
