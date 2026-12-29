@@ -11,6 +11,7 @@ export const PANEL_ROUTES = {
   complaints: '/dashboard/reclamacoes',
   serviceAreas: '/dashboard/cidades',
   categories: '/dashboard/classificacoes',
+  places: '/dashboard/locais',
   team: '/dashboard/equipe',
   managers: '/dashboard/gestores',
 } as const

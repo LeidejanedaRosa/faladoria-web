@@ -14,10 +14,11 @@ Nenhuma no momento.
 - **Reclamações: próximas fatias**, na ordem. A lista por situação (DECISIONS, 2026-12-18), a gaveta
   com o Resumo e a Conversa (DECISIONS, 2026-12-21), os filtros e os anexos (DECISIONS, 2026-12-29)
   já existem. O backend de todas está pronto.
-  1. **Configurações** (antes da Tratar: publicar exige classificação e local, DECISIONS,
-     2026-12-29). Classificações já existe; falta **Locais de atendimento** (por cidade, com tipo e
-     bairro). Com Locais, ver se os hooks e a linha das três listas (Cidades, Classificações,
-     Locais) viram um "catálogo" comum.
+  1. **Catálogo comum às três listas de Configurações** (um PR só de `refactor`). Cidades,
+     Classificações e Locais já existem (DECISIONS, 2026-12-29), e os três `use*Actions` são iguais
+     linha a linha, menos os textos do anúncio. O mesmo vale para o embrulho das mutações (chave da
+     lista + códigos que a deixam velha). Vão para `shared/hooks` com os textos e a chave como
+     parâmetro; a linha e o formulário ficam em cada feature, porque os campos mudam.
   2. **Gaveta: aba Tratar**, em 5 fatias, cada uma com seu PR: Moderação (publicar ou rejeitar),
      Responsável (assumir, passar), Mudar a situação (F273, admin e gestor), Nota interna e liberar
      o nome, Corrigir a classificação (só admin).

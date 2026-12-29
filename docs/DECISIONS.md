@@ -6,6 +6,51 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-29 — Locais de atendimento: a cidade primeiro, no endereço
+
+**Contexto**: a segunda lista de Configurações (F272). Um local pertence a uma cidade atendida, o
+nome só é único dentro dela, e a cidade não muda depois de criado. A Moderação vai pedir o local da
+cidade do caso (`INVALID_OCCURRENCE_PLACE` se for de outra). Contrato: `docs/API.md`, seção 10.
+
+**Decisão**:
+
+```
+/dashboard/locais?estado=MG&cidade=Varginha[&situacao=removidas]
+
+[Cidade ▾ Varginha (MG)]         ← só as cidades atendidas, em ordem de nome
+Adicionar local em Varginha (MG)   nome · tipo · bairro (opcional)
+Locais de Varginha (MG)            [Ativos (n)] [Removidos (n)]
+```
+
+- **A cidade vem antes de tudo e fica no endereço.** Adicionar e listar valem para a cidade
+  escolhida, e um link ou uma recarga abre a mesma. Sem cidade no endereço, ou com uma que deixou
+  de ser atendida, abre a primeira por nome: a página nunca começa vazia, e o título diz qual é.
+- **Trocar a cidade monta a parte de baixo de novo** (`key` com a cidade): um rascunho, um anúncio
+  ou uma linha em edição de uma cidade não aparece na outra, e o cadastro vai para a cidade que
+  está na tela.
+- **O tipo começa vazio ("Escolha o tipo")**, e é obrigatório. Um padrão como "UBS" seria salvo
+  sem ninguém escolher, e o erro passaria em silêncio.
+- **"Locais de atendimento"**, e não "de ocorrência", para quem lê: "ocorrência" lembra boletim
+  policial. No código fica `occurrence-places`, o nome do domínio na API.
+- **Editar mexe em nome, tipo e bairro, nunca na cidade**, e a linha avisa: "remova e crie de novo
+  na certa", que é o caminho do contrato.
+- **O `StatusFilter` guarda o resto do endereço** (`searchWithStatus`): antes, "Removidos" trocava
+  a busca inteira e perderia a cidade.
+- **O cadastro manda só `city` e `state` da cidade**, não o registro inteiro da cidade atendida
+  (`id`, `addedAt`). O backend ignora campos a mais hoje; mandar só o contrato não depende disso.
+
+**Alternativas rejeitadas**:
+
+- **Uma lista só, de todas as cidades, com filtro**: o nome repetido entre cidades confundiria, e
+  o formulário de adicionar precisaria de um campo de cidade a mais em cada cadastro.
+- **A cidade dentro do formulário de adicionar**: a lista embaixo seria de qual cidade?
+- **Destacar os locais que a migração criou com o tipo "Outro"**: a linha já diz "Outro"; um aviso
+  a mais é regra de interface sem pedido.
+- **Extrair agora o "catálogo" comum** às três listas: entra no próximo PR, só de `refactor`
+  (BACKLOG), para este não misturar feature com reorganização.
+
+---
+
 ## 2026-12-29 — Classificações: Configurações antes da Moderação
 
 **Contexto**: publicar uma reclamação (`POST /api/complaints/approve`) exige um `categoryId` e um

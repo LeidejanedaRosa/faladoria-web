@@ -81,6 +81,11 @@ const NewAccountDrawerPage = lazy(() =>
   }))
 )
 
+const PlacesRoute = lazy(() =>
+  import('./features/occurrence-places/pages/PlacesRoute').then(m => ({
+    default: m.PlacesRoute,
+  }))
+)
 const CategoriesRoute = lazy(() =>
   import('./features/complaint-categories/pages/CategoriesRoute').then(m => ({
     default: m.CategoriesRoute,
@@ -149,6 +154,7 @@ function App() {
               path={PANEL_ROUTES.categories}
               element={<CategoriesRoute />}
             />
+            <Route path={PANEL_ROUTES.places} element={<PlacesRoute />} />
           </Route>
           <Route path='*' element={<NotFoundPage />} />
         </Routes>

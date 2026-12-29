@@ -72,6 +72,14 @@ src/
 │   │   ├── schemas/       # categoryNameSchema
 │   │   ├── services/      # /api/complaint-categories/*
 │   │   └── utils/         # categoryErrorMessage
+│   ├── occurrence-places/ # Places of care per served city (/dashboard/locais?estado=&cidade=, admin only): add, edit, remove, reactivate
+│   │   ├── components/    # CityPlaces (one city's add form + list, remounted per city), PlaceFields (name, type, neighborhood), add and edit forms, list, row, remove dialog
+│   │   ├── data/          # placesContent (cityLabel, PLACE_TYPE_LABELS, length limits)
+│   │   ├── hooks/         # useOccurrencePlaces (by city and status), mutations, usePlaceActions, useSelectedCity (city in the address, first served city otherwise)
+│   │   ├── pages/         # PlacesPage (served cities → city picker), PlacesRoute (RequireRole + page, one lazy chunk)
+│   │   ├── schemas/       # placeDetailsSchema (type starts as '')
+│   │   ├── services/      # /api/occurrence-places/* (PLACE_TYPES)
+│   │   └── utils/         # placeErrorMessage
 │   ├── service-areas/     # Served cities (/dashboard/cidades, admin only)
 │   │   ├── components/    # CityFields (state + IBGE city), add/edit forms, list, row, remove dialog
 │   │   ├── data/          # serviceAreasContent, brazilianStates
@@ -116,7 +124,7 @@ src/
     ├── hooks/             # Shared hooks (useDocumentMeta, useFocusTrap, useRecoveryFocus, useLoadMoreFocus, useCloseToList, useSidebar, useCombobox, useModalDialog, etc.)
     ├── lib/               # Sentry, api/ (HTTP client for faladoria-backend)
     ├── types/
-    └── utils/             # cn, slugify, formatPercentage, reportWebVitals, normalizeForSearch, rankMatches, joinIds, mergeRefs, isFocusLost, formatDay (Brasília day), listStatus (?situacao=removidas)
+    └── utils/             # cn, slugify, formatPercentage, reportWebVitals, normalizeForSearch, rankMatches, joinIds, mergeRefs, isFocusLost, formatDay (Brasília day), listStatus (?situacao=removidas, searchWithStatus keeps the rest of the address)
 ```
 
 **Splitting criterion**: If only one feature uses it → goes into that feature. If two or more features use it → goes into `shared/`.
