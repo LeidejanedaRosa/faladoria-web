@@ -245,7 +245,7 @@ test.describe('Complaint attachments', () => {
       await expect(drawer.locator('audio')).toBeFocused()
     })
 
-    test('should move the focus to the full-size link once the image opens', async ({
+    test('should move the focus to the full-size button once the image opens', async ({
       page,
     }) => {
       await mockApis(page)
@@ -254,7 +254,7 @@ test.describe('Complaint attachments', () => {
       await drawer.getByRole('button', { name: 'Abrir imagem' }).click()
 
       await expect(
-        drawer.getByRole('link', {
+        drawer.getByRole('button', {
           name: 'Abrir em tamanho real (abre em nova aba)',
         })
       ).toBeFocused()
@@ -278,7 +278,7 @@ test.describe('Complaint attachments', () => {
   })
 
   test.describe('Responsive Layout', () => {
-    test('should give the full-size link a 44px touch target on the phone', async ({
+    test('should give the full-size button a 44px touch target on the phone', async ({
       page,
     }) => {
       await page.setViewportSize(MOBILE)
@@ -287,7 +287,7 @@ test.describe('Complaint attachments', () => {
 
       await drawer.getByRole('button', { name: 'Abrir imagem' }).click()
       const box = await drawer
-        .getByRole('link', { name: /Abrir em tamanho real/ })
+        .getByRole('button', { name: /Abrir em tamanho real/ })
         .boundingBox()
 
       expect(box?.height).toBeGreaterThanOrEqual(44)

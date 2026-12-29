@@ -42,6 +42,7 @@ const show = (
 }
 
 const image = { id: 'att_1', mediaType: 'image' } as const
+const FULL_SIZE = 'Abrir em tamanho real (abre em nova aba)'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -60,7 +61,7 @@ describe('ConversationAttachment', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('shows the image in place of the button and moves the focus to its full-size link', async () => {
+  it('shows the image in place of the button and moves the focus to its full-size button', async () => {
     show(image)
 
     await userEvent.click(screen.getByRole('button', { name: 'Abrir imagem' }))
@@ -69,12 +70,7 @@ describe('ConversationAttachment', () => {
       name: 'Imagem enviada por Maria Aparecida',
     })
     expect(picture).toHaveAttribute('src', FILE_URL)
-    const fullSize = screen.getByRole('link', {
-      name: 'Abrir em tamanho real (abre em nova aba)',
-    })
-    expect(fullSize).toHaveAttribute('href', FILE_URL)
-    expect(fullSize).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(fullSize).toHaveFocus()
+    expect(screen.getByRole('button', { name: FULL_SIZE })).toHaveFocus()
     expect(
       screen.queryByRole('button', { name: 'Abrir imagem' })
     ).not.toBeInTheDocument()
@@ -144,7 +140,7 @@ describe('ConversationAttachment', () => {
   it('hands the focus back to the button when the expired file goes away', async () => {
     show(image)
     await userEvent.click(screen.getByRole('button', { name: 'Abrir imagem' }))
-    expect(await screen.findByRole('link')).toHaveFocus()
+    expect(await screen.findByRole('button', { name: FULL_SIZE })).toHaveFocus()
 
     fireEvent.error(screen.getByRole('img'))
 

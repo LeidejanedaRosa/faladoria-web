@@ -29,6 +29,9 @@ interface MediaProps {
   personName: string
   /** The link lasts 5 minutes: past it, the file no longer loads. */
   onExpired: () => void
+  /** Asks for a fresh link: the one shown may have expired by the time of the click. */
+  onFullSize: () => void
+  isOpening: boolean
 }
 
 /** The opened file, in place of the button. */
@@ -38,6 +41,8 @@ const AttachmentMedia = ({
   mediaType,
   personName,
   onExpired,
+  onFullSize,
+  isOpening,
 }: MediaProps) => {
   if (mediaType === 'audio') {
     return (
@@ -70,15 +75,21 @@ const AttachmentMedia = ({
         onError={onExpired}
         className='max-h-80 w-auto rounded-lg object-contain'
       />
-      <a
+      <button
         ref={focusRef}
-        href={url}
-        target='_blank'
-        rel='noopener noreferrer'
-        className='text-purple-dark inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-2 sm:min-h-0'
+        type='button'
+        aria-disabled={isOpening || undefined}
+        onClick={() => !isOpening && onFullSize()}
+        className='text-purple-dark inline-flex min-h-11 items-center self-start text-sm font-semibold underline underline-offset-2 aria-disabled:cursor-wait sm:min-h-0'
       >
-        {content.fullSize} <span className='sr-only'>{content.newTab}</span>
-      </a>
+        {isOpening ? (
+          content.opening
+        ) : (
+          <>
+            {content.fullSize} <span className='sr-only'>{content.newTab}</span>
+          </>
+        )}
+      </button>
     </figure>
   )
 }
@@ -102,6 +113,37 @@ const useFocusHandOver = () => {
     }
   }, [])
   return { areaRef, handOverFocus, takeFocus }
+}
+
+/**
+ * The tab opens on the click itself: one opened once the answer arrives is blocked as a pop-up.
+ * It starts blank and gets the address after: cut its `opener` first, or the storage page could
+ * send the panel elsewhere (reverse tabnabbing).
+ */
+const openInNewTab = (
+  request: (handlers: {
+    onSuccess: (link: { url: string }) => void
+    onError: () => void
+  }) => void,
+  onRefused: () => void
+) => {
+  const tab = window.open('', '_blank')
+  if (!tab) {
+    onRefused()
+    return
+  }
+  tab.opener = null
+  request({
+    onSuccess: ({ url }) => {
+      if (isSafeLink(url)) {
+        tab.location.href = url
+      } else {
+        tab.close()
+        onRefused()
+      }
+    },
+    onError: () => tab.close(),
+  })
 }
 
 interface OpenableAttachmentProps {
@@ -151,6 +193,14 @@ const OpenableAttachment = ({
           focusRef={takeFocus}
           mediaType={mediaType}
           personName={personName}
+          isOpening={open.isPending}
+          onFullSize={() => {
+            setNotice({ text: '', isError: false })
+            openInNewTab(
+              handlers => open.mutate(undefined, handlers),
+              () => setNotice({ text: content.failed, isError: true })
+            )
+          }}
           onExpired={() => {
             handOverFocus()
             setUrl(undefined)
