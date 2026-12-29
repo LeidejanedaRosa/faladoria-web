@@ -1,8 +1,8 @@
-import type { ComplaintDetail } from '../services/complaintsApi'
+import type { AttachmentRef, ComplaintDetail } from '../services/complaintsApi'
 
 export type ConversationEntry =
   | { kind: 'person' | 'team'; text: string; at: string; author?: string }
-  | { kind: 'attachment'; at: string }
+  | { kind: 'attachment'; at: string; attachment?: AttachmentRef }
   | { kind: 'invite'; at: string; author?: string }
 
 /**
@@ -25,6 +25,7 @@ export const conversationOf = (complaint: ComplaintDetail) => {
     description,
     occurredAt,
     authorName,
+    attachment,
   } of complaint.timeline) {
     if (kind === 'citizenMessage') {
       entries.push({ kind: 'person', text: description, at: occurredAt })
@@ -36,7 +37,7 @@ export const conversationOf = (complaint: ComplaintDetail) => {
         author: authorName,
       })
     } else if (kind === 'citizenAttachment') {
-      entries.push({ kind: 'attachment', at: occurredAt })
+      entries.push({ kind: 'attachment', at: occurredAt, attachment })
     } else if (kind === 'reengagementInvite') {
       entries.push({ kind: 'invite', at: occurredAt, author: authorName })
     }

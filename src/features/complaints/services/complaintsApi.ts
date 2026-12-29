@@ -42,6 +42,14 @@ export interface ComplaintViewer {
   role: 'admin' | 'assistant' | 'manager'
 }
 
+export type AttachmentMediaType = 'image' | 'audio' | 'video' | 'document'
+
+/** A file the person sent (docs/API.md, 6.2). Missing on one stored before F20: it can't be opened. */
+export interface AttachmentRef {
+  id: string
+  mediaType: AttachmentMediaType
+}
+
 export interface TimelineEntry {
   kind: string
   /** For a message, its text. */
@@ -49,6 +57,8 @@ export interface TimelineEntry {
   occurredAt: string
   /** Team entries only: who wrote it. */
   authorName?: string
+  /** `citizenAttachment` only. */
+  attachment?: AttachmentRef
 }
 
 /** Whether free text can reach the person on WhatsApp now (docs/API.md, 6.2). */
@@ -140,4 +150,18 @@ export const sendInvite = (complaintId: string, seenUntil?: string) =>
   apiRequest<MessageSent>('/api/complaints/invite', {
     method: 'POST',
     body: { complaintId, seenUntil },
+  })
+
+/** A signed link to one file, valid for 5 minutes (docs/API.md, 7.9). */
+export interface AttachmentLink {
+  url: string
+  expiresAt: string
+  mediaType: AttachmentMediaType
+}
+
+/** A POST, not a GET: each opening goes to the staff action log. */
+export const openAttachment = (complaintId: string, attachmentId: string) =>
+  apiRequest<AttachmentLink>('/api/complaints/attachments/access', {
+    method: 'POST',
+    body: { complaintId, attachmentId },
   })

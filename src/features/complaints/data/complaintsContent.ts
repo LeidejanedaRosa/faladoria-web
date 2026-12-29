@@ -79,10 +79,33 @@ export const COMPLAINTS_CONTENT = {
     conversationTab: 'Conversa',
     newBadge: 'Nova',
   },
+  attachment: {
+    sent: {
+      image: 'Enviou uma imagem.',
+      audio: 'Enviou um áudio.',
+      video: 'Enviou um vídeo.',
+      document: 'Enviou um documento.',
+    },
+    open: {
+      image: 'Abrir imagem',
+      audio: 'Ouvir áudio',
+      video: 'Ver vídeo',
+      document: 'Baixar documento',
+    },
+    opening: 'Abrindo…',
+    imageAlt: (person: string) => `Imagem enviada por ${person}`,
+    fullSize: 'Abrir em tamanho real',
+    newTab: '(abre em nova aba)',
+    downloading: 'O download começou.',
+    old: 'Enviou um anexo que não pode ser aberto aqui.',
+    expired: 'O link do anexo venceu. Abra de novo.',
+    unavailable: 'Abrir anexos ainda não está disponível.',
+    notFound: 'Este anexo não foi encontrado.',
+    failed: 'Não foi possível abrir o anexo agora. Tente de novo.',
+  },
   conversation: {
     messagesLabel: 'Mensagens',
     person: 'Quem reclamou',
-    attachment: 'Enviou um anexo. Abrir anexos ainda não está disponível.',
     invite: (author?: string) =>
       author
         ? `${author} enviou um convite para retomar a conversa`
