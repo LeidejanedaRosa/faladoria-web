@@ -44,6 +44,28 @@ const show = (
 const image = { id: 'att_1', mediaType: 'image' } as const
 const FULL_SIZE = 'Abrir em tamanho real (abre em nova aba)'
 
+/** A stand-in for the tab `window.open` gives, with the parts the panel touches. */
+const fakeTab = () => {
+  const tab = {
+    opener: {} as unknown,
+    location: { href: '' },
+    close: vi.fn(),
+  }
+  vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+  return tab
+}
+
+/** Opens the image (first link), then answers the full-size click with `next`. */
+const openFullSize = async (next: () => Response) => {
+  let calls = 0
+  const { fetchMock } = show(image, () =>
+    ++calls === 1 ? linkTo('image') : next()
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir imagem' }))
+  await userEvent.click(await screen.findByRole('button', { name: FULL_SIZE }))
+  return fetchMock
+}
+
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
@@ -216,5 +238,56 @@ describe('ConversationAttachment', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  describe('full size', () => {
+    it('asks for a fresh link on the click and gives it to a tab cut off from the panel', async () => {
+      const tab = fakeTab()
+
+      const fetchMock = await openFullSize(() =>
+        linkTo('image', 'https://files.test/att_1?sig=fresh')
+      )
+
+      await vi.waitFor(() =>
+        expect(tab.location.href).toBe('https://files.test/att_1?sig=fresh')
+      )
+      expect(window.open).toHaveBeenCalledWith('', '_blank')
+      expect(tab.opener).toBeNull()
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('closes the tab and says so when the fresh link is not https', async () => {
+      const tab = fakeTab()
+
+      await openFullSize(() => linkTo('image', 'javascript:alert(1)'))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Não foi possível abrir o anexo agora. Tente de novo.'
+      )
+      expect(tab.close).toHaveBeenCalledOnce()
+      expect(tab.location.href).toBe('')
+    })
+
+    it('closes the tab and tells why when the API refuses', async () => {
+      const tab = fakeTab()
+
+      await openFullSize(() => apiErrorResponse(404, 'ATTACHMENT_NOT_FOUND'))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Este anexo não foi encontrado.'
+      )
+      expect(tab.close).toHaveBeenCalledOnce()
+    })
+
+    it('asks for nothing when the browser blocks the new tab', async () => {
+      vi.spyOn(window, 'open').mockReturnValue(null)
+
+      const fetchMock = await openFullSize(() => linkTo('image'))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Não foi possível abrir o anexo agora. Tente de novo.'
+      )
+      expect(fetchMock).toHaveBeenCalledOnce()
+    })
   })
 })
