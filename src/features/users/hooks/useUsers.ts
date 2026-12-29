@@ -39,7 +39,8 @@ export const useActiveAccountCounts = () =>
 export interface TeamMember {
   id: string
   name: string
-  isActive: boolean
+  /** Closed by the admin. Other states (first access, expired temporary password) can still take cases. */
+  isDeactivated: boolean
 }
 
 /** The admins and assistants, by name: the people a case can be with. A closed account stays, so
@@ -54,7 +55,7 @@ export const useTeamMembers = (enabled: boolean) =>
         .map(({ id, name, status }) => ({
           id,
           name,
-          isActive: status === 'active',
+          isDeactivated: status === 'deactivated',
         }))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
   })

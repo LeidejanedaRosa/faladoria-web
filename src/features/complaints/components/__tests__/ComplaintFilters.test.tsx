@@ -19,8 +19,8 @@ const TWO_STATES = placesOf([
 const ADMIN_OPTIONS: FilterOptions = {
   places: TWO_STATES,
   people: [
-    { id: 'usr_ana', name: 'Ana Souza', isActive: true },
-    { id: 'usr_rita', name: 'Rita Moraes', isActive: false },
+    { id: 'usr_ana', name: 'Ana Souza', isDeactivated: false },
+    { id: 'usr_rita', name: 'Rita Moraes', isDeactivated: true },
   ],
   hasAssignee: true,
 }

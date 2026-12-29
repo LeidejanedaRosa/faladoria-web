@@ -97,7 +97,9 @@ const AssigneeField = ({
     <option value={UNASSIGNED}>{content.unassigned}</option>
     {people.map(person => (
       <option key={person.id} value={person.id}>
-        {person.isActive ? person.name : content.closedAccount(person.name)}
+        {person.isDeactivated
+          ? content.closedAccount(person.name)
+          : person.name}
       </option>
     ))}
   </SelectField>

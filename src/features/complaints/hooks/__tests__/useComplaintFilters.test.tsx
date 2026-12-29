@@ -94,8 +94,8 @@ describe('useComplaintFilters', () => {
         ['SP', ['Campinas']],
       ])
       expect(result.current.options.people).toEqual([
-        { id: 'usr_ana', name: 'Ana Souza', isActive: true },
-        { id: 'usr_rita', name: 'Rita Moraes', isActive: false },
+        { id: 'usr_ana', name: 'Ana Souza', isDeactivated: false },
+        { id: 'usr_rita', name: 'Rita Moraes', isDeactivated: true },
       ])
       expect(result.current.options.hasAssignee).toBe(true)
     })

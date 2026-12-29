@@ -103,9 +103,9 @@ describe('useTeamMembers', () => {
 
     await waitFor(() =>
       expect(result.current.data).toEqual([
-        { id: ANA.id, name: ANA.name, isActive: true },
-        { id: CARLA.id, name: CARLA.name, isActive: true },
-        { id: 'usr_rita', name: 'Rita Moraes', isActive: false },
+        { id: ANA.id, name: ANA.name, isDeactivated: false },
+        { id: CARLA.id, name: CARLA.name, isDeactivated: false },
+        { id: 'usr_rita', name: 'Rita Moraes', isDeactivated: true },
       ])
     )
   })
