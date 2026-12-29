@@ -6,6 +6,39 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-29 — Classificações: Configurações antes da Moderação
+
+**Contexto**: publicar uma reclamação (`POST /api/complaints/approve`) exige um `categoryId` e um
+`occurrencePlaceId` das listas da admin: os dois são obrigatórios no backend. Num banco novo de
+produção as listas nascem vazias, e o painel não tinha como cadastrá-las. A Moderação, primeira
+fatia da aba Tratar, não publicaria nada no primeiro dia.
+
+**Decisão**:
+
+- **Configurações sobe na fila, antes da Moderação**, em dois PRs: Classificações
+  (`/dashboard/classificacoes`) e depois Locais de atendimento. Cada página é uma feature
+  (`complaint-categories`, depois `occurrence-places`): uma feature por domínio da API.
+- **O mesmo desenho da página de Cidades**: adicionar em cima, lista embaixo com Ativas/Removidas no
+  endereço (`?situacao=removidas`), renomear na própria linha, remover com confirmação. Só a admin vê
+  a página e o item no menu, no grupo "Configurações".
+- **Renomear avisa que muda todos os casos**: o quadro público e o painel mostram o nome atual da
+  lista, inclusive nos casos já publicados (contrato, seção 5). Remover não apaga nada: os casos
+  antigos continuam com o nome.
+- **Nome repetido aparece no campo**, com o texto "sem contar maiúsculas e acentos", a mesma regra da
+  API. A validação local (sem espaços nas bordas, até 100 caracteres) espelha o schema do backend.
+- **`StatusFilter`, `listStatus` e `formatDay` foram para `shared/`**: agora duas features usam.
+
+**Alternativas rejeitadas**:
+
+- **Moderação primeiro, com aviso de lista vazia**: a `main` teria uma função que não funciona
+  sozinha até a próxima fatia.
+- **Uma página "Configurações" com abas para as duas listas**: os locais dependem de uma cidade
+  escolhida antes, e as duas listas juntas deixariam a página longa no celular.
+- **Generalizar agora um "catálogo" (hooks e linha) para Cidades e Classificações**: com dois
+  exemplos, a forma comum ainda é palpite. Fica para quando Locais existir, com três (BACKLOG).
+
+---
+
 ## 2026-12-29 — Anexos na aba Conversa: link pedido no clique, só https
 
 **Contexto**: a pessoa manda fotos, áudios, vídeos e documentos pelo WhatsApp. A Conversa só dizia

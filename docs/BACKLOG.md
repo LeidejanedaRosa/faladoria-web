@@ -14,9 +14,13 @@ Nenhuma no momento.
 - **Reclamações: próximas fatias**, na ordem. A lista por situação (DECISIONS, 2026-12-18), a gaveta
   com o Resumo e a Conversa (DECISIONS, 2026-12-21), os filtros e os anexos (DECISIONS, 2026-12-29)
   já existem. O backend de todas está pronto.
-  1. **Gaveta: aba Tratar**: classificar com os catálogos de categorias e locais, mudar a situação
-     (F273), assumir o caso ou passar a alguém.
-  2. **Configurações** de categorias e locais de ocorrência.
+  1. **Configurações** (antes da Tratar: publicar exige classificação e local, DECISIONS,
+     2026-12-29). Classificações já existe; falta **Locais de atendimento** (por cidade, com tipo e
+     bairro). Com Locais, ver se os hooks e a linha das três listas (Cidades, Classificações,
+     Locais) viram um "catálogo" comum.
+  2. **Gaveta: aba Tratar**, em 5 fatias, cada uma com seu PR: Moderação (publicar ou rejeitar),
+     Responsável (assumir, passar), Mudar a situação (F273, admin e gestor), Nota interna e liberar
+     o nome, Corrigir a classificação (só admin).
   3. **Gaveta: aba Histórico**, só para a admin (F275).
   4. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
      `/api/occurrence-places/*`, `/api/complaints/update-curated-data`.
