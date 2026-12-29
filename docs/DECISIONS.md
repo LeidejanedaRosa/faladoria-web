@@ -6,6 +6,52 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-29 — Filtros das reclamações: lugar e responsável, no endereço
+
+**Contexto**: a lista de reclamações da página inicial do painel mostrava todos os casos de cada
+pasta. A admin precisa ver só um estado, uma cidade ou os casos de uma pessoa. A API já filtra por
+lugar (`state`/`city`, F269) e por responsável (`assignment=mine|unassigned`, `assignedTo`). O
+`/api/complaints/counts` filtra só por lugar, e não há busca por texto.
+
+**Decisão**:
+
+```
+endereço                      lista (GET /api/complaints)         números das pastas (/counts)
+?estado=MG                    state=MG                            state=MG
+?estado=MG&cidade=Varginha    state=MG&city=Varginha              state=MG&city=Varginha
+?responsavel=comigo           assignment=mine                     escondidos + aviso
+?responsavel=sem-responsavel  assignment=unassigned               escondidos + aviso
+?responsavel=usr_lu           assignedTo=usr_lu                   escondidos + aviso
+```
+
+- **No endereço**, como as contas e a pasta aberta (`?situacao=`): o filtro sobrevive ao recarregar
+  e vai junto num link. As trocas usam `replace`, para o Voltar não passar por cada escolha.
+- **Valor do endereço que não existe nas opções é ignorado** (`validFilters`): estado sem cidade
+  atendida, cidade de outro estado, pessoa que não está na lista. Enquanto as opções carregam, o
+  valor fica, para o recarregar não apagar o filtro.
+- **Cada filtro é uma entrada própria no cache** (o objeto entra na chave da query): voltar a um
+  filtro já visto mostra a lista na hora.
+- **Os números das pastas seguem só o lugar.** Com um responsável escolhido, o `/counts` contaria
+  todos os casos, e o número da pasta mentiria sobre a lista ao lado. Os números somem e um aviso
+  explica o porquê, até o backend aceitar o responsável (BACKLOG).
+- **Quem vê cada campo**: a admin escolhe entre as cidades atendidas e a equipe (admins e
+  assistentes, contas desativadas marcadas). A assistente e o gestor escolhem entre as próprias
+  cidades; o gestor não tem o campo Responsável. Estado só aparece com mais de um estado, e Cidade
+  com mais de uma cidade.
+- **No celular, os campos ficam atrás de um botão "Filtrar (n)"** (`aria-expanded`), para a lista
+  não começar meia tela abaixo. No desktop, uma linha só, sem o botão.
+- **Sem busca por texto no navegador**: filtrar a página carregada esconderia os casos das
+  próximas páginas e diria "nenhum caso" quando há. Pedida ao backend.
+
+**Alternativas rejeitadas**:
+
+- **Filtros no estado do componente**: somem ao recarregar e não vão num link.
+- **Mostrar os números sem o responsável**: o número da pasta e a lista discordariam.
+- **Pedir as contas e as cidades para todo papel**: só a admin pode ler `/api/users` e
+  `/api/service-areas`; os outros usam as cidades da própria sessão (`enabled: false`).
+
+---
+
 ## 2026-12-28 — jsdom 31 e espaços reais nos nomes acessíveis
 
 **Contexto**: o `pnpm audit --audit-level high` do CI passou a falhar com duas falhas novas, ambas em
