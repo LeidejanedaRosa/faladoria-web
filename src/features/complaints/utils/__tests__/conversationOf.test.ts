@@ -45,6 +45,7 @@ describe('conversationOf', () => {
             kind: 'citizenAttachment',
             description: 'foto',
             occurredAt: '2026-12-18T12:01:00Z',
+            attachment: { id: 'att_1', mediaType: 'image' },
           },
           {
             kind: 'reengagementInvite',
@@ -73,6 +74,11 @@ describe('conversationOf', () => {
       text: 'Recebemos',
       at: '2026-12-18T11:00:00Z',
       author: 'Ana Souza',
+    })
+    expect(entries[3]).toEqual({
+      kind: 'attachment',
+      at: '2026-12-18T12:01:00Z',
+      attachment: { id: 'att_1', mediaType: 'image' },
     })
     expect(entries[4]).toEqual({
       kind: 'invite',
