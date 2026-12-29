@@ -4,6 +4,25 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## O select volta a mostrar a opção antiga depois do `reset`
+
+**Data**: 2026-12-29
+
+**Sintoma**: depois de adicionar um local, o campo de texto ficava vazio, mas o Tipo continuava
+mostrando "UBS". O teste esperava `toHaveValue('')` no select e recebia `ubs`. O print do layout
+não mostrava, porque é tirado antes de qualquer cadastro.
+
+**Causa raiz**: o valor vazio era `type: undefined`. O `reset` do react-hook-form não escreve
+`undefined` num campo nativo: o `<select>` mantém a opção que estava. A tela e o valor do formulário
+ficam diferentes, e o próximo envio poderia reclamar do tipo com "UBS" na tela.
+
+**Solução**: o vazio é `''`, a opção "Escolha o tipo". O schema aceita texto e converte para os 8
+tipos (`z.string().pipe(z.enum(PLACE_TYPES))`), e o `useForm` recebe os dois tipos
+(`useForm<PlaceDetailsInput, unknown, PlaceDetailsValues>`): o que o formulário guarda e o que sai
+validado.
+
+---
+
 ## `setFocus` do react-hook-form não move o foco logo depois do `reset`
 
 **Data**: 2026-12-29
