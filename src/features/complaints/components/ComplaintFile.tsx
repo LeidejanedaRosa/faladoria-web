@@ -4,17 +4,20 @@ import { cn } from '@shared/utils/cn'
 
 import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
 import { groupsFor, type StatusGroup } from '../data/statusGroups'
+import {
+  type FilterViewer,
+  useComplaintFilters,
+} from '../hooks/useComplaintFilters'
 import { useStatusTab } from '../hooks/useStatusTab'
-import type {
-  ComplaintStatus,
-  ComplaintViewer,
-} from '../services/complaintsApi'
+import type { ComplaintStatus } from '../services/complaintsApi'
+import { activeFilterCount, listFilterOf } from '../utils/complaintFilters'
+import { ComplaintFilters } from './ComplaintFilters'
 import { ComplaintList } from './ComplaintList'
 import { StatusTabs } from './StatusTabs'
 
 interface ComplaintFileProps {
-  viewer: ComplaintViewer
-  /** byStatus from /api/complaints/counts; missing while it loads. */
+  viewer: FilterViewer
+  /** byStatus from /api/complaints/counts for the chosen place; missing while it loads. */
   countsByStatus?: Partial<Record<ComplaintStatus, number>>
 }
 
@@ -41,10 +44,15 @@ export const ComplaintFile = ({
 }: ComplaintFileProps) => {
   const baseId = useId()
   const groups = useMemo(() => groupsFor(viewer.role), [viewer.role])
+  const complaintFilters = useComplaintFilters(viewer)
+  const { filters } = complaintFilters
+  // The counts know the place but not the person: with one chosen, a number would contradict the
+  // list below it, so the tabs show none.
+  const shownCounts = filters.assignee ? undefined : countsByStatus
   // Stable between renders: the tabs measure themselves again only when the numbers change.
   const counts = useMemo(
-    () => countsOf(groups, countsByStatus),
-    [groups, countsByStatus]
+    () => countsOf(groups, shownCounts),
+    [groups, shownCounts]
   )
   const { active, select } = useStatusTab(groups)
   const panelId = `${baseId}-panel`
@@ -62,6 +70,14 @@ export const ComplaintFile = ({
       >
         {COMPLAINTS_CONTENT.heading}
       </h2>
+      <ComplaintFilters
+        filters={filters}
+        options={complaintFilters.options}
+        onStateChange={complaintFilters.setState}
+        onCityChange={complaintFilters.setCity}
+        onAssigneeChange={complaintFilters.setAssignee}
+        onClear={complaintFilters.clear}
+      />
       <div className='flex flex-col'>
         <StatusTabs
           groups={groups}
@@ -87,6 +103,8 @@ export const ComplaintFile = ({
           <ComplaintList
             key={active.id}
             group={active}
+            filter={listFilterOf(filters)}
+            isFiltered={activeFilterCount(filters) > 0}
             viewerId={viewer.id}
             isManager={viewer.role === 'manager'}
           />

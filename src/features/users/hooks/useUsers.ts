@@ -35,3 +35,27 @@ export const useActiveAccountCounts = () =>
       managers: countActive(users, 'managers'),
     }),
   })
+
+export interface TeamMember {
+  id: string
+  name: string
+  /** Closed by the admin. Other states (first access, expired temporary password) can still take cases. */
+  isDeactivated: boolean
+}
+
+/** The admins and assistants, by name: the people a case can be with. A closed account stays, so
+ * its cases can still be found and passed on. Only the admin may read the list. */
+export const useTeamMembers = (enabled: boolean) =>
+  useQuery({
+    ...usersQuery,
+    enabled,
+    select: (users: User[]): TeamMember[] =>
+      users
+        .filter(user => GROUP_ROLES.team.includes(user.role))
+        .map(({ id, name, status }) => ({
+          id,
+          name,
+          isDeactivated: status === 'deactivated',
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+  })

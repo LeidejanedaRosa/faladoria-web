@@ -84,14 +84,24 @@ export interface ComplaintsPage {
   nextCursor?: string
 }
 
+/** What the list can be narrowed to (docs/API.md, 6.1). The API only narrows: the role's
+ * statuses and cities still apply. `city` goes only with its `state`. */
+export interface ComplaintListFilter {
+  state?: string
+  city?: string
+  assignment?: 'mine' | 'unassigned'
+  assignedTo?: string
+}
+
 /** The complaints in the given statuses, newest first, within the caller's role and cities. */
 export const fetchComplaints = (
   statuses: readonly ComplaintStatus[],
+  filter: ComplaintListFilter,
   cursor: string | undefined,
   signal?: AbortSignal
 ) =>
   apiRequest<ComplaintsPage>('/api/complaints', {
-    query: { status: statuses, cursor },
+    query: { status: statuses, ...filter, cursor },
     signal,
   })
 

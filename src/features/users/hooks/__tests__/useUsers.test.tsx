@@ -6,7 +6,12 @@ import { createQueryWrapper, createTestQueryClient } from '@/test/queryClient'
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { useActiveAccountCounts, USERS_QUERY_KEY, useUser } from '../useUsers'
+import {
+  useActiveAccountCounts,
+  USERS_QUERY_KEY,
+  useTeamMembers,
+  useUser,
+} from '../useUsers'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -79,5 +84,63 @@ describe('useActiveAccountCounts', () => {
     await waitFor(() =>
       expect(result.current.data).toEqual({ team: 1, managers: 0 })
     )
+  })
+})
+
+describe('useTeamMembers', () => {
+  it('lists the admins and assistants by name, closed accounts kept and marked', async () => {
+    const RITA = buildUser({
+      id: 'usr_rita',
+      name: 'Rita Moraes',
+      status: 'deactivated',
+    })
+    const LUIS = buildUser({ id: 'usr_luis', name: 'Luís', role: 'manager' })
+    fakeUsersApi(stubApi(), { users: [RITA, CARLA, LUIS, ANA] })
+
+    const { result } = renderHook(() => useTeamMembers(true), {
+      wrapper: createQueryWrapper(),
+    })
+
+    await waitFor(() =>
+      expect(result.current.data).toEqual([
+        { id: ANA.id, name: ANA.name, isDeactivated: false },
+        { id: CARLA.id, name: CARLA.name, isDeactivated: false },
+        { id: 'usr_rita', name: 'Rita Moraes', isDeactivated: true },
+      ])
+    )
+  })
+
+  it('marks as closed only a deactivated account, not one still on its first access', async () => {
+    const NEW = buildUser({
+      id: 'usr_new',
+      name: 'Nina Reis',
+      status: 'pendingFirstAccess',
+    })
+    const EXPIRED = buildUser({
+      id: 'usr_old',
+      name: 'Otávio Luz',
+      status: 'temporaryCredentialExpired',
+    })
+    fakeUsersApi(stubApi(), { users: [NEW, EXPIRED] })
+
+    const { result } = renderHook(() => useTeamMembers(true), {
+      wrapper: createQueryWrapper(),
+    })
+
+    await waitFor(() =>
+      expect(result.current.data?.map(member => member.isDeactivated)).toEqual([
+        false,
+        false,
+      ])
+    )
+  })
+
+  it('asks nothing when the caller may not read the accounts', async () => {
+    const fetchMock = stubApi()
+
+    renderHook(() => useTeamMembers(false), { wrapper: createQueryWrapper() })
+
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

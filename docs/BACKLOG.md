@@ -11,16 +11,21 @@ Nenhuma no momento.
 
 ## Trabalho planejado
 
-- **Reclamações: próximas fatias**, na ordem. A lista por situação (DECISIONS, 2026-12-18) e a gaveta
-  com o Resumo e a Conversa (DECISIONS, 2026-12-21) já existem. O backend de todas está pronto.
-  1. **Filtros** Estado → Cidade (F269) → Pessoa (`assignedTo`) → busca, no endereço como nas
-     contas.
-  2. **Gaveta: aba Tratar**: classificar com os catálogos de categorias e locais, mudar a situação
+- **Reclamações: próximas fatias**, na ordem. A lista por situação (DECISIONS, 2026-12-18), a gaveta
+  com o Resumo e a Conversa (DECISIONS, 2026-12-21) e os filtros (DECISIONS, 2026-12-29) já existem. O backend de todas está pronto.
+  1. **Gaveta: aba Tratar**: classificar com os catálogos de categorias e locais, mudar a situação
      (F273), assumir o caso ou passar a alguém.
-  3. **Configurações** de categorias e locais de ocorrência.
-  4. **Gaveta: aba Histórico**, só para a admin (F275).
-  5. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
+  2. **Configurações** de categorias e locais de ocorrência.
+  3. **Gaveta: aba Histórico**, só para a admin (F275).
+  4. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
      `/api/occurrence-places/*`, `/api/complaints/update-curated-data`.
+  - **Filtros: o que falta do backend** (pedido em 2026-12-29). Os filtros de lugar e responsável
+    já existem (DECISIONS, 2026-12-29).
+    - **Números das pastas com um responsável escolhido**: o `/api/complaints/counts` só aceita
+      `state`/`city`. Quando aceitar `assignedTo`/`assignment`, as pastas voltam a mostrar os
+      números com o responsável escolhido, e o aviso sai.
+    - **Busca por texto** (`q`): não existe na API. Filtrar só a página carregada mentiria sobre
+      os casos que ainda não vieram. Para o gestor, nunca pelo telefone.
   - **Envio que cai no meio** (decisão pendente). Se a conexão cair depois que o servidor já mandou a
     mensagem, a tela diz "Tente de novo", e um segundo envio duplicaria a mensagem. O backend avisa
     quem enviou quando não consegue confirmar (notificação). A frase da tela pode ficar mais

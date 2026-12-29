@@ -29,8 +29,10 @@ const Address = () => (
   <output data-testid='search'>{useLocation().search}</output>
 )
 
+// One city and the assistant's role: no place to choose and no extra request (the admin reads the
+// served cities and the team). Only "Responsável" stands before the folders.
 const renderFile = ({
-  role = 'admin',
+  role = 'assistant',
   at = '/dashboard',
   withCounts = true,
 }: {
@@ -41,7 +43,11 @@ const renderFile = ({
   render(
     <MemoryRouter initialEntries={[at]}>
       <ComplaintFile
-        viewer={{ id: 'usr_ana', role }}
+        viewer={{
+          id: 'usr_ana',
+          role,
+          assignedCities: [{ city: 'Varginha', state: 'MG' }],
+        }}
         countsByStatus={withCounts ? COUNTS : undefined}
       />
       <Address />
@@ -148,6 +154,8 @@ describe('ComplaintFile', () => {
       const user = userEvent.setup()
       const selected = () => screen.getByRole('tab', { selected: true })
 
+      // From the last filter: jsdom has no CSS, so the phone's "Filtrar" button stays tabbable.
+      screen.getByRole('combobox', { name: 'Responsável' }).focus()
       await user.tab()
       expect(selected()).toHaveFocus()
       expect(
@@ -177,6 +185,7 @@ describe('ComplaintFile', () => {
     renderFile()
     await screen.findByText('Nenhuma reclamação nesta pasta.')
     const user = userEvent.setup()
+    screen.getByRole('combobox', { name: 'Responsável' }).focus()
 
     await user.tab()
     await user.tab()
@@ -314,6 +323,57 @@ describe('ComplaintFile', () => {
       )
       // The button left with the last page: focus must not fall back to the top of the page.
       expect(screen.getByText('Antiga').closest('li')).toHaveFocus()
+    })
+  })
+
+  describe('filters', () => {
+    it('asks the list for the filters in the address', async () => {
+      const fetchMock = stubApi()
+      fetchMock.mockResolvedValue(jsonResponse({ complaints: [] }))
+      renderFile({
+        at: '/dashboard?situacao=em-analise&responsavel=sem-responsavel',
+      })
+
+      await screen.findByText(
+        'Nenhuma reclamação nesta pasta com esses filtros.'
+      )
+      const asked = new URL(requestedUrl(fetchMock)).searchParams
+      expect(asked.get('assignment')).toBe('unassigned')
+      expect(asked.getAll('status')).toEqual(['inReview'])
+    })
+
+    it('asks again, without the filter, once it is cleared', async () => {
+      const fetchMock = stubApi()
+      // A new Response each time: a body can be read only once.
+      fetchMock.mockImplementation(async () => jsonResponse({ complaints: [] }))
+      renderFile({ at: '/dashboard?responsavel=comigo' })
+      await screen.findByText(
+        'Nenhuma reclamação nesta pasta com esses filtros.'
+      )
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Limpar filtros' })
+      )
+
+      expect(
+        await screen.findByText('Nenhuma reclamação nesta pasta.')
+      ).toBeInTheDocument()
+      expect(
+        new URL(requestedUrl(fetchMock, 1)).searchParams.has('assignment')
+      ).toBe(false)
+    })
+
+    it('hides the folder numbers with a person chosen: they count every case', () => {
+      answerByStatus(stubApi())
+      renderFile({ at: '/dashboard?responsavel=comigo' })
+
+      expectTabs([
+        'Em aberto',
+        'Em análise',
+        'Em andamento',
+        'Concluídas',
+        'Encerradas',
+      ])
     })
   })
 })

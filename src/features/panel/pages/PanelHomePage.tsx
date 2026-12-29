@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 
 import { ROLE_LABELS } from '@features/auth'
-import { ComplaintFile } from '@features/complaints'
+import { ComplaintFile, useComplaintPlace } from '@features/complaints'
 import { LoadError } from '@shared/components/ui'
 import { useDocumentMeta } from '@shared/hooks/useDocumentMeta'
 import { useRecoveryFocus } from '@shared/hooks/useRecoveryFocus'
@@ -20,7 +20,11 @@ const { home } = PANEL_CONTENT
  * above the file, and the list below keeps working.
  */
 const ManagerComplaints = ({ user }: PanelOutletContext) => {
-  const { data: counts, isError, refetch } = useComplaintCounts()
+  const {
+    data: counts,
+    isError,
+    refetch,
+  } = useComplaintCounts(useComplaintPlace(user))
   const { targetRef, isRetrying, retry } =
     useRecoveryFocus<HTMLDivElement>(refetch)
 
@@ -43,7 +47,7 @@ const ManagerComplaints = ({ user }: PanelOutletContext) => {
 }
 
 const TeamComplaints = ({ user }: PanelOutletContext) => {
-  const { data: counts } = useComplaintCounts()
+  const { data: counts } = useComplaintCounts(useComplaintPlace(user))
 
   return (
     <>

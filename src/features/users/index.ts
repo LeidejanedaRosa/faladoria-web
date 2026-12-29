@@ -1,5 +1,9 @@
 // The public API of the feature: other features import from here, never from its folders.
-export { useActiveAccountCounts } from './hooks/useUsers'
+export {
+  type TeamMember,
+  useActiveAccountCounts,
+  useTeamMembers,
+} from './hooks/useUsers'
 export {
   type AccountGroup,
   GROUP_ROUTES,

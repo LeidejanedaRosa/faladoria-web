@@ -67,7 +67,7 @@ src/
 │   ├── service-areas/     # Served cities (/dashboard/cidades, admin only)
 │   │   ├── components/    # CityFields (state + IBGE city), add/edit forms, list, row, remove dialog
 │   │   ├── data/          # serviceAreasContent, brazilianStates
-│   │   ├── hooks/         # useServiceAreas, mutations, useIbgeCities, useAccountsInCity, actions
+│   │   ├── hooks/         # useServiceAreas (can be disabled for who may not read it), mutations, useIbgeCities, useAccountsInCity, actions
 │   │   ├── pages/         # ServiceAreasPage, ServiceAreasRoute (RequireRole + page, one lazy chunk)
 │   │   ├── schemas/       # cityLocationSchema
 │   │   ├── services/      # /api/service-areas/*, IBGE localities
@@ -76,12 +76,12 @@ src/
 │   ├── users/             # Accounts: team and managers folders (/dashboard/equipe, /dashboard/gestores), each with drawers at /:userId and /nova, admin only
 │   │   ├── components/    # AccountList/Item, FilteredAccountList, AccountFilters (state → city → search), StatusBadge, LoadError, NewAccountForm, AccountSection, AccountDetailsForm, AccountCitiesField, PasswordSection, AccessSection, RoleField (+ FixedRole), CityTagsField, TemporaryPasswordDialog, HistorySection (staff-actions history with account and city names)
 │   │   ├── data/          # usersContent, accountRules, accountGroups (which roles each folder holds, folder and drawer routes)
-│   │   ├── hooks/         # useUsers/useUser/useActiveAccountCounts, useCreateUser, useUpdateUser, useAccountMutations (reset, deactivate/reactivate), usersCache, useNewAccountForm, useNewAccountFlow, useAccountDetailsForm, usePasswordResetFlow, useAccessFlow, useCloseDrawer, useFolderContext, useAccountFilters (filters in the address)
+│   │   ├── hooks/         # useUsers/useUser/useActiveAccountCounts, useTeamMembers (admins and assistants, for the complaints filter), useCreateUser, useUpdateUser, useAccountMutations (reset, deactivate/reactivate), usersCache, useNewAccountForm, useNewAccountFlow, useAccountDetailsForm, usePasswordResetFlow, useAccessFlow, useCloseDrawer, useFolderContext, useAccountFilters (filters in the address)
 │   │   ├── pages/         # TeamPage/TeamRoute (folder list + <Outlet> for the drawers, RequireRole), AccountDrawerPage (Dados / Acesso tabs), NewAccountDrawerPage (one lazy chunk each)
 │   │   ├── schemas/       # accountFields (shared rules), newAccountSchema, accountDetailsSchema
 │   │   ├── services/      # /api/users, /api/users/:id/{update,reset-password,deactivate,reactivate}
 │   │   ├── utils/         # userErrorMessage, fieldOfApiError, accountChanges, accountFilters
-│   │   └── index.ts       # Public API for other features (useActiveAccountCounts, AccountGroup) and for App.tsx's routes (GROUP_ROUTES, NEW_ACCOUNT_SEGMENT)
+│   │   └── index.ts       # Public API for other features (useActiveAccountCounts, useTeamMembers, AccountGroup) and for App.tsx's routes (GROUP_ROUTES, NEW_ACCOUNT_SEGMENT)
 │   ├── staff-actions/     # Staff action log (GET /api/staff-actions): ActionHistory, shown in the account drawer's Acesso tab
 │   │   ├── components/    # ActionHistory (states, load more), ActionDays (one heading per day), ActionItem (time, text, badge)
 │   │   ├── data/          # staffActionsContent (ACTION_TEXTS: one text per logged route)
@@ -89,14 +89,14 @@ src/
 │   │   ├── utils/         # describeAction (text + outcome, target names), groupByDay (Brasília time)
 │   │   ├── useStaffActions.ts  # Infinite query by cursor
 │   │   └── index.ts       # Public API (ActionHistory, TargetNames): the caller hands in the names of accounts and cities
-│   ├── complaints/        # Complaints file on the panel home: one folder tab per status group, the open folder's list (GET /api/complaints), and a case's drawer (/dashboard/reclamacoes/:complaintId) with Resumo and Conversa tabs
-│   │   ├── components/    # ComplaintFile (tabs + panel; gets the viewer and counts as props), StatusTabs (folder tabs, scroll to the open one), ComplaintList, ComplaintItem, ComplaintStatusBadge, TeamSummary / ManagerSummary (drawer), DetailList, ComplaintConversation (thread + reply, keeps the draft), ConversationThread, ConversationReply (24h WhatsApp window)
+│   ├── complaints/        # Complaints file on the panel home: one folder tab per status group, the filters (place and assignee, in the address), the open folder's list (GET /api/complaints), and a case's drawer (/dashboard/reclamacoes/:complaintId) with Resumo and Conversa tabs
+│   │   ├── components/    # ComplaintFile (tabs + panel; gets the viewer and counts as props), ComplaintFilters (state → city → assignee; behind a toggle on the phone), StatusTabs (folder tabs, scroll to the open one), ComplaintList, ComplaintItem, ComplaintStatusBadge, TeamSummary / ManagerSummary (drawer), DetailList, ComplaintConversation (thread + reply, keeps the draft), ConversationThread, ConversationReply (24h WhatsApp window)
 │   │   ├── data/          # complaintsContent, statusGroups (which statuses each folder holds; the manager's folders), complaintRoutes
-│   │   ├── hooks/         # useComplaints (cursor pages per folder), useComplaint (one case), useStatusTab (?situacao= in the address), useMarkAsRead (POST /read with seenUntil once the news is on screen), useSendMessage, useSendInvite, useInviteFlow (invite + outcome), useFocusRescue (focus to the reply area when a reload removes the pressed control)
+│   │   ├── hooks/         # useComplaints (cursor pages per folder), useComplaint (one case), useStatusTab (?situacao= in the address), useComplaintFilters (?estado=&cidade=&responsavel=, options per role) and useComplaintPlace (the place for the counts), useMarkAsRead (POST /read with seenUntil once the news is on screen), useSendMessage, useSendInvite, useInviteFlow (invite + outcome), useFocusRescue (focus to the reply area when a reload removes the pressed control)
 │   │   ├── pages/         # ComplaintDrawerPage (lazy chunk, child route of the panel home)
 │   │   ├── services/      # /api/complaints, /api/complaints/:id, /api/complaints/read, /api/complaints/messages, /api/complaints/invite
-│   │   ├── utils/         # describeComplaint (title, place, assignee), formatReceivedAt (Brasília time), formatPhone, conversationOf (WhatsApp entries, the complaint first), sendErrorMessage, inviteErrorMessage
-│   │   └── index.ts       # Public API (ComplaintFile)
+│   │   ├── utils/         # complaintFilters (valid values, filter → API query), describeComplaint (title, place, assignee), formatReceivedAt (Brasília time), formatPhone, conversationOf (WhatsApp entries, the complaint first), sendErrorMessage, inviteErrorMessage
+│   │   └── index.ts       # Public API (ComplaintFile, useComplaintPlace)
 │   └── notifications/     # future: one feature per API domain
 └── shared/
     ├── components/

@@ -19,8 +19,18 @@ export const TEAM_COUNTS = {
 }
 
 /** Answers /api/complaints/counts, which every page under the admin's folders asks for. Without
- * it the folder shows no number, as it does when the API is down. */
-export const mockComplaintCounts = (page: Page) =>
-  page.route(`${E2E_API_URL}/api/complaints/counts`, route =>
-    route.fulfill({ json: TEAM_COUNTS })
+ * it the folder shows no number, as it does when the API is down. Matched by path, since the
+ * home page narrows the counts to a place (`?state=&city=`). Returns the queries the screen sent. */
+export const mockComplaintCounts = async (page: Page) => {
+  const asked: string[] = []
+  await page.route(
+    url =>
+      url.href.startsWith(E2E_API_URL) &&
+      url.pathname === '/api/complaints/counts',
+    route => {
+      asked.push(new URL(route.request().url()).search)
+      return route.fulfill({ json: TEAM_COUNTS })
+    }
   )
+  return asked
+}
