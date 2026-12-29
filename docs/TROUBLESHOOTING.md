@@ -17,7 +17,7 @@ script isolado baixou `documento.pdf` nos dois motores. O código do painel est�
 arquivo de um servidor local não resolve, porque ele seria `http`, e o painel só aceita link `https`.
 
 **Solução**: no WebKit, o teste confere o pedido do arquivo (`waitForRequest`); nos outros
-projetos, o download inteiro, com o nome do arquivo.
+projetos, que o evento de download chegou e o nome do arquivo (`suggestedFilename`).
 
 ---
 
