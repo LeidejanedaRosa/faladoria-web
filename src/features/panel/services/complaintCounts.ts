@@ -22,5 +22,17 @@ export const isTeamCounts = (
   counts: ComplaintCounts
 ): counts is TeamComplaintCounts => 'unread' in counts
 
-export const fetchComplaintCounts = (signal?: AbortSignal) =>
-  apiRequest<ComplaintCounts>('/api/complaints/counts', { signal })
+/** A whole state, or one city in it; nothing for everything the role sees. */
+export interface CountsPlace {
+  state?: string
+  city?: string
+}
+
+export const fetchComplaintCounts = (
+  place: CountsPlace,
+  signal?: AbortSignal
+) =>
+  apiRequest<ComplaintCounts>('/api/complaints/counts', {
+    query: { ...place },
+    signal,
+  })
