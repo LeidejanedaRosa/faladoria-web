@@ -89,18 +89,18 @@ src/
 │   │   ├── utils/         # describeAction (text + outcome, target names), groupByDay (Brasília time)
 │   │   ├── useStaffActions.ts  # Infinite query by cursor
 │   │   └── index.ts       # Public API (ActionHistory, TargetNames): the caller hands in the names of accounts and cities
-│   ├── complaints/        # Complaints file on the panel home: one folder tab per status group, the open folder's list (GET /api/complaints), and a case's drawer (/dashboard/reclamacoes/:complaintId)
-│   │   ├── components/    # ComplaintFile (tabs + panel; gets the viewer and counts as props), StatusTabs (folder tabs, scroll to the open one), ComplaintList, ComplaintItem, ComplaintStatusBadge, TeamSummary / ManagerSummary (drawer), DetailList
+│   ├── complaints/        # Complaints file on the panel home: one folder tab per status group, the open folder's list (GET /api/complaints), and a case's drawer (/dashboard/reclamacoes/:complaintId) with Resumo and Conversa tabs
+│   │   ├── components/    # ComplaintFile (tabs + panel; gets the viewer and counts as props), StatusTabs (folder tabs, scroll to the open one), ComplaintList, ComplaintItem, ComplaintStatusBadge, TeamSummary / ManagerSummary (drawer), DetailList, ComplaintConversation (thread + reply, keeps the draft), ConversationThread, ConversationReply (24h WhatsApp window)
 │   │   ├── data/          # complaintsContent, statusGroups (which statuses each folder holds; the manager's folders), complaintRoutes
-│   │   ├── hooks/         # useComplaints (cursor pages per folder), useComplaint (one case), useStatusTab (?situacao= in the address)
+│   │   ├── hooks/         # useComplaints (cursor pages per folder), useComplaint (one case), useStatusTab (?situacao= in the address), useMarkAsRead (POST /read with seenUntil once the news is on screen), useSendMessage, useSendInvite, useInviteFlow (invite + outcome), useFocusRescue (focus to the reply area when a reload removes the pressed control)
 │   │   ├── pages/         # ComplaintDrawerPage (lazy chunk, child route of the panel home)
-│   │   ├── services/      # /api/complaints, /api/complaints/:id
-│   │   ├── utils/         # describeComplaint (title, place, assignee), formatReceivedAt (Brasília time), formatPhone
+│   │   ├── services/      # /api/complaints, /api/complaints/:id, /api/complaints/read, /api/complaints/messages, /api/complaints/invite
+│   │   ├── utils/         # describeComplaint (title, place, assignee), formatReceivedAt (Brasília time), formatPhone, conversationOf (WhatsApp entries, the complaint first), sendErrorMessage, inviteErrorMessage
 │   │   └── index.ts       # Public API (ComplaintFile)
 │   └── notifications/     # future: one feature per API domain
 └── shared/
     ├── components/
-    │   ├── ui/            # Reusable UI (icons, AccessibleLink, WhatsAppCTA, Button, TextField, PasswordField, SelectField, Combobox, ConfirmDialog, Drawer, Tabs, FormAlert, StatusMessage, LoadError, LoadMore)
+    │   ├── ui/            # Reusable UI (icons, AccessibleLink, WhatsAppCTA, Button, TextField, PasswordField, SelectField, Combobox, ConfirmDialog, Drawer, Tabs (badge, default tab, onSelect), FormAlert, StatusMessage (can be screen-reader only), LoadError, LoadMore)
     │   ├── layout/        # Header, Footer, Container, PageShell
     │   ├── error/         # ErrorBoundary, SectionErrorFallback
     │   └── seo/           # JsonLdScript, BreadcrumbSchema

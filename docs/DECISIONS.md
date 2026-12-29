@@ -47,6 +47,65 @@ assim que nasceu o "ConversaNova" (TROUBLESHOOTING): lá o botão não era `flex
 
 ---
 
+## 2026-12-21 — A aba Conversa: quando o caso vira lido, e o que fica guardado no envio
+
+**Contexto**: a gaveta da reclamação ganhou a barra de abas (Resumo, Conversa) e, com ela, as duas
+ações que o backend já tinha prontas: marcar como lido (`POST /api/complaints/read`) e responder pelo
+WhatsApp (`POST /api/complaints/messages`), as duas com o `seenUntil` do detalhe devolvido sem
+alterar (F291, F298).
+
+**Decisão**:
+
+```
+equipe, caso não lido ──► a gaveta abre na Conversa ──► marca como lido
+equipe, caso lido     ──► abre no Resumo            ──► nada a marcar
+gestor (sem Conversa) ──► marca ao abrir a gaveta
+```
+
+- **A novidade da equipe é sempre uma mensagem**, e mensagem só aparece na Conversa. Marcar ao
+  abrir o Resumo diria "lido" sem a pessoa ter visto. Abrir direto na Conversa poupa o clique.
+- **Marcar como lido falha em silêncio**: o caso só continua em negrito e a próxima visita tenta de
+  novo. Um alerta por uma ação que a pessoa não pediu assustaria sem ajudar.
+- **Depois de marcar ou enviar**, tudo sob `['complaints']` é lido de novo: lista (negrito),
+  contadores, detalhe e o selo "Nova". O envio recarrega também quando dá erro, porque um `409` pode
+  ter disparado um convite, e a tela precisa mostrar a conversa como ela está.
+- **O rascunho mora na conversa, não na caixa de resposta.** Depois de um `409`, a tela recarrega e
+  troca a caixa pelo aviso de janela fechada; quando a pessoa responder e a caixa voltar, o texto
+  ainda está lá (enquanto a gaveta estiver aberta).
+- **No `409`, a frase vem da API** ("Sua mensagem não foi enviada." + `message`): só ela sabe se o
+  convite saiu agora, se já havia um ou se não está configurado.
+- **A conversa abre rolada até o fim**, como todo chat. As abas escondidas continuam montadas, então
+  o `Tabs` ganhou `onSelect` para a conversa saber quando ficou visível; `defaultTabId` e `badge`
+  também entraram no componente compartilhado.
+
+**Alternativas rejeitadas**:
+
+- _React Hook Form + Zod na resposta_: é um campo só, com uma regra só (não pode ficar em branco). O
+  formulário inteiro seria complexidade sem retorno; os formulários da aba Tratar seguem o padrão.
+- _Enviar um texto qualquer para disparar o convite_: prenderia a tela a um detalhe interno da API.
+  O backend criou `POST /api/complaints/invite` (#232 do backend, seção 7.8 do `docs/API.md`).
+
+**O convite** (2026-12-28): "Enviar convite" aparece com a janela fechada e sem convite pendente, e
+manda o `seenUntil`. Depois de qualquer resposta, o detalhe é lido de novo e o botão some (vira o
+aviso "Convite enviado…" ou volta o campo, num `409 INVITE_NOT_NEEDED`); por isso o foco vai para a
+área de resposta, que fica. Com `204`, o aviso amarelo já diz tudo na tela, e o "Convite enviado
+pelo WhatsApp." vai só para o leitor de tela (`StatusMessage` ganhou `isScreenReaderOnly`); o `202`
+continua visível, porque tem a mais o "não envie de novo".
+
+**O que sobrevive a uma releitura** (2026-12-28, achados do CodeRabbit no #132):
+
+- _O foco_: o envio tem o mesmo risco do convite. Um `409 CITIZEN_WINDOW_CLOSED` relê o caso, a
+  janela aparece fechada e o formulário vira o aviso, levando o botão que tinha o foco. O resgate
+  saiu do `useInviteFlow` para o `useFocusRescue`, que os dois usam: guarda o controle apertado,
+  espera a requisição e, se o redesenho o tirou da página, leva o foco para a área de resposta.
+  Digitar também conta: cada tecla redesenha e compara o prazo, então o campo pode dar lugar ao aviso
+  enquanto a pessoa escreve.
+- _O caso na gaveta_: o erro só toma a gaveta quando não há caso nenhum. No TanStack, o `isError`
+  liga também quando só a releitura falha e o caso continua no cache. Trocar tudo pelo erro
+  apagaria a resposta sendo escrita. O "sem acesso" (403/404) continua escondendo o caso.
+
+---
+
 ## 2026-12-21 — A sessão que muda em outra aba limpa o painel desta
 
 **Contexto**: as abas do navegador dividem o cookie da sessão, mas cada uma tem o seu cache. Entrar

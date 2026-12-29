@@ -34,4 +34,12 @@ describe('StatusMessage', () => {
     expect(region).toHaveClass('bg-amber-50')
     expect(region).not.toHaveClass('bg-green-50')
   })
+
+  it('can tell only screen readers, when the screen already shows the news', () => {
+    render(<StatusMessage message='Convite enviado.' isScreenReaderOnly />)
+
+    const region = screen.getByRole('status')
+    expect(region).toHaveTextContent('Convite enviado.')
+    expect(region).toHaveClass('sr-only')
+  })
 })

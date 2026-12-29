@@ -44,8 +44,19 @@ export interface ComplaintViewer {
 
 export interface TimelineEntry {
   kind: string
+  /** For a message, its text. */
   description: string
   occurredAt: string
+  /** Team entries only: who wrote it. */
+  authorName?: string
+}
+
+/** Whether free text can reach the person on WhatsApp now (docs/API.md, 6.2). */
+export interface CitizenMessaging {
+  /** Free text is accepted until then; past it, sending triggers an invitation instead. */
+  freeTextWindowClosesAt: string
+  /** An invitation went out and the person has not answered it yet. */
+  hasPendingInvite: boolean
 }
 
 /** One complaint opened (docs/API.md, 6.2). The manager gets no phone, message or informed city. */
@@ -61,6 +72,10 @@ export interface ComplaintDetail extends ComplaintSummary {
   }
   /** Oldest first. */
   timeline: TimelineEntry[]
+  /** The latest news this answer shows; sent back unchanged when marking it read or replying. */
+  seenUntil?: string
+  /** Team only. */
+  citizenMessaging?: CitizenMessaging
 }
 
 export interface ComplaintsPage {
@@ -83,4 +98,36 @@ export const fetchComplaints = (
 export const fetchComplaint = (id: string, signal?: AbortSignal) =>
   apiRequest<ComplaintDetail>(`/api/complaints/${encodeURIComponent(id)}`, {
     signal,
+  })
+
+/** Marks what the given detail showed as read: news that came after it stays unread (6.2, 7.7). */
+export const markComplaintRead = (complaintId: string, seenUntil?: string) =>
+  apiRequest<void>('/api/complaints/read', {
+    method: 'POST',
+    body: { complaintId, seenUntil },
+  })
+
+export interface NewMessage {
+  complaintId: string
+  text: string
+  /** The detail's, unchanged: replying also marks as read what the screen showed. */
+  seenUntil?: string
+}
+
+/** `pending` (202): the person got it, and it reaches the conversation in a few minutes. */
+export type MessageSent = { timelineRecord: 'pending' } | undefined
+
+/** Sends free text to the person on WhatsApp (docs/API.md, 7.6). */
+export const sendComplaintMessage = (message: NewMessage) =>
+  apiRequest<MessageSent>('/api/complaints/messages', {
+    method: 'POST',
+    body: message,
+  })
+
+/** Invites the person back once the 24-hour window closed, with no text to send (7.8). The same
+ * `pending` (202) as a message: it went out, and reaches the conversation in a few minutes. */
+export const sendInvite = (complaintId: string, seenUntil?: string) =>
+  apiRequest<MessageSent>('/api/complaints/invite', {
+    method: 'POST',
+    body: { complaintId, seenUntil },
   })

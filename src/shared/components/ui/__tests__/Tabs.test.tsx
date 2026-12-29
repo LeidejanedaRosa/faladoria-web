@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { Tabs } from '../Tabs'
 
@@ -93,5 +93,47 @@ describe('Tabs', () => {
     await userEvent.click(tab('Dados'))
 
     expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('Ana')
+  })
+
+  describe('options', () => {
+    const items = [
+      { id: 'summary', label: 'Resumo', content: <p>Resumo do caso</p> },
+      {
+        id: 'conversation',
+        label: 'Conversa',
+        badge: 'Nova',
+        content: <p>Mensagens</p>,
+      },
+    ]
+
+    it('starts on the default tab, the one in the Tab order', () => {
+      render(<Tabs label='Partes' tabs={items} defaultTabId='conversation' />)
+
+      expect(tab('Conversa Nova')).toHaveAttribute('aria-selected', 'true')
+      expect(tab('Conversa Nova')).toHaveAttribute('tabindex', '0')
+      expect(screen.getByText('Resumo do caso')).not.toBeVisible()
+    })
+
+    it('falls back to the first tab when the default does not exist', () => {
+      render(<Tabs label='Partes' tabs={items} defaultTabId='history' />)
+
+      expect(tab('Resumo')).toHaveAttribute('aria-selected', 'true')
+    })
+
+    it('makes the badge part of the tab name', () => {
+      render(<Tabs label='Partes' tabs={items} />)
+
+      expect(tab('Conversa Nova')).toBeInTheDocument()
+    })
+
+    it('tells which tab was shown, by click or by key', async () => {
+      const onSelect = vi.fn()
+      render(<Tabs label='Partes' tabs={items} onSelect={onSelect} />)
+
+      await userEvent.click(tab('Conversa Nova'))
+      await userEvent.keyboard('{ArrowLeft}')
+
+      expect(onSelect.mock.calls).toEqual([['conversation'], ['summary']])
+    })
   })
 })

@@ -12,18 +12,19 @@ Nenhuma no momento.
 ## Trabalho planejado
 
 - **Reclamações: próximas fatias**, na ordem. A lista por situação (DECISIONS, 2026-12-18) e a gaveta
-  com o Resumo (DECISIONS, 2026-12-21) já existem. O backend de todas está pronto.
-  1. **Gaveta: aba Conversa**, e com ela a barra de abas. Abrir marca como lida
-     (`POST /api/complaints/read`), e responder pelo WhatsApp usa `POST /api/complaints/messages`. Os
-     dois devolvem o `seenUntil` do detalhe sem alterar (F291, F298).
-  2. **Filtros** Estado → Cidade (F269) → Pessoa (`assignedTo`) → busca, no endereço como nas
+  com o Resumo e a Conversa (DECISIONS, 2026-12-21) já existem. O backend de todas está pronto.
+  1. **Filtros** Estado → Cidade (F269) → Pessoa (`assignedTo`) → busca, no endereço como nas
      contas.
-  3. **Gaveta: aba Tratar**: classificar com os catálogos de categorias e locais, mudar a situação
+  2. **Gaveta: aba Tratar**: classificar com os catálogos de categorias e locais, mudar a situação
      (F273), assumir o caso ou passar a alguém.
-  4. **Configurações** de categorias e locais de ocorrência.
-  5. **Gaveta: aba Histórico**, só para a admin (F275).
-  6. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
+  3. **Configurações** de categorias e locais de ocorrência.
+  4. **Gaveta: aba Histórico**, só para a admin (F275).
+  5. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
      `/api/occurrence-places/*`, `/api/complaints/update-curated-data`.
+  - **Envio que cai no meio** (decisão pendente). Se a conexão cair depois que o servidor já mandou a
+    mensagem, a tela diz "Tente de novo", e um segundo envio duplicaria a mensagem. O backend avisa
+    quem enviou quando não consegue confirmar (notificação). A frase da tela pode ficar mais
+    cuidadosa ("pode ter sido enviada: confira a conversa antes de repetir").
   - **Total de novidades do gestor** (F274, já na `main` do backend): os números dele passaram a
     trazer `unread`, e o tipo `ManagerComplaintCounts` ainda não tem o campo nem a tela o mostra.
   - **Aba aberta fora da tela quando a largura muda** (achado do CodeRabbit, adiado). As abas só

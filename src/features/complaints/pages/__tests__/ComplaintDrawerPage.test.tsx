@@ -9,11 +9,12 @@ import {
   routeApi,
   stubApi,
 } from '@/test/mockFetch'
-import { createQueryWrapper } from '@/test/queryClient'
+import { createQueryWrapper, createTestQueryClient } from '@/test/queryClient'
 
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
+  Link,
   MemoryRouter,
   Outlet,
   Route,
@@ -35,12 +36,17 @@ const CurrentPath = () => {
   return <p data-testid='path'>{pathname + search}</p>
 }
 
+const READ_PATH = '/api/complaints/read'
+
 const renderDrawer = (
   answer: () => Response,
   role: ComplaintViewer['role'] = 'assistant'
 ) => {
   const fetchMock = stubApi()
-  routeApi(fetchMock, { [DETAIL_PATH]: answer })
+  routeApi(fetchMock, {
+    [DETAIL_PATH]: answer,
+    [READ_PATH]: () => new Response(null, { status: 204 }),
+  })
   render(
     <MemoryRouter
       initialEntries={['/dashboard/reclamacoes/cmp_1?situacao=em-analise']}
@@ -66,6 +72,9 @@ const renderDrawer = (
 
 const open = (complaint: ComplaintDetail, role?: ComplaintViewer['role']) =>
   renderDrawer(() => jsonResponse(complaint), role)
+
+/** A request that should not happen would leave a moment after render: give it that moment. */
+const settle = () => new Promise(resolve => setTimeout(resolve, 50))
 
 const drawer = (name: string) => screen.findByRole('dialog', { name })
 
@@ -208,11 +217,148 @@ describe('ComplaintDrawerPage', () => {
     })
   })
 
-  it('opens a case without marking it as read: new messages are not on this screen', async () => {
-    const fetchMock = open(buildComplaintDetail({ isUnread: true }))
+  describe('marking as read', () => {
+    it('opens an unread case on its conversation, and marks it read', async () => {
+      const fetchMock = open(
+        buildComplaintDetail({ isUnread: true, seenUntil: 'até-aqui' })
+      )
 
-    await drawer('Falta de pediatra na UBS')
-    expect(calledPaths(fetchMock)).toEqual([DETAIL_PATH])
+      await drawer('Falta de pediatra na UBS')
+      expect(
+        screen.getByRole('tab', { name: 'Conversa Nova' })
+      ).toHaveAttribute('aria-selected', 'true')
+      await waitFor(() => expect(calledPaths(fetchMock)).toContain(READ_PATH))
+    })
+
+    it('opens a read case on its summary, without calling anything else', async () => {
+      const fetchMock = open(buildComplaintDetail({ isUnread: false }))
+
+      await drawer('Falta de pediatra na UBS')
+      expect(screen.getByRole('tab', { name: 'Resumo' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+      await settle()
+      expect(calledPaths(fetchMock)).toEqual([DETAIL_PATH])
+    })
+
+    it('marks the case read for a manager as soon as it opens: there is no conversation', async () => {
+      const fetchMock = open(
+        buildManagerComplaintDetail({ isUnread: true }),
+        'manager'
+      )
+
+      await drawer('Falta de pediatra na UBS')
+      expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+      await waitFor(() => expect(calledPaths(fetchMock)).toContain(READ_PATH))
+    })
+  })
+
+  it('starts the next case afresh: a draft never follows to another person', async () => {
+    const window = {
+      freeTextWindowClosesAt: '2999-01-01T00:00:00.000Z',
+      hasPendingInvite: false,
+    }
+    const first = buildComplaintDetail({
+      isUnread: true,
+      citizenMessaging: window,
+    })
+    const second = buildComplaintDetail({
+      id: 'cmp_2',
+      contactName: 'José R.',
+      isUnread: false,
+      citizenMessaging: window,
+    })
+    const fetchMock = stubApi()
+    routeApi(fetchMock, {
+      [DETAIL_PATH]: () => jsonResponse(first),
+      '/api/complaints/cmp_2': () => jsonResponse(second),
+      [READ_PATH]: () => new Response(null, { status: 204 }),
+    })
+    // Already in the cache: no loading screen between the two cases to drop the old one.
+    const client = createTestQueryClient()
+    client.setQueryData(['complaints', 'detail', 'cmp_2'], second)
+    render(
+      <MemoryRouter
+        initialEntries={['/dashboard/reclamacoes/cmp_1?situacao=em-analise']}
+      >
+        <Link to='/dashboard/reclamacoes/cmp_2?situacao=em-analise'>
+          Outro caso
+        </Link>
+        <Routes>
+          <Route
+            path='/dashboard'
+            element={
+              <Outlet
+                context={{ user: { id: 'usr_ana', role: 'assistant' } }}
+              />
+            }
+          >
+            <Route
+              path='reclamacoes/:complaintId'
+              element={<ComplaintDrawerPage />}
+            />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+      { wrapper: createQueryWrapper(client) }
+    )
+    await userEvent.type(
+      await screen.findByRole('textbox', {
+        name: 'Escreva para quem reclamou',
+      }),
+      'Maria, vamos ligar para a UBS.'
+    )
+
+    await userEvent.click(screen.getByRole('link', { name: 'Outro caso' }))
+
+    expect(screen.getByRole('tab', { name: 'Resumo' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    await userEvent.click(screen.getByRole('tab', { name: 'Conversa' }))
+    expect(
+      screen.getByRole('textbox', { name: 'Escreva para quem reclamou' })
+    ).toHaveValue('')
+  })
+
+  it('keeps the case and the draft on screen when only the reload fails', async () => {
+    const complaint = buildComplaintDetail({
+      isUnread: true,
+      citizenMessaging: {
+        freeTextWindowClosesAt: '2999-01-01T00:00:00.000Z',
+        hasPendingInvite: false,
+      },
+    })
+    let detail = () => jsonResponse(complaint)
+    const fetchMock = renderDrawer(() => detail())
+    routeApi(fetchMock, {
+      [DETAIL_PATH]: () => detail(),
+      [READ_PATH]: () => new Response(null, { status: 204 }),
+      '/api/complaints/messages': () =>
+        apiErrorResponse(409, 'CITIZEN_WINDOW_CLOSED'),
+    })
+    const field = await screen.findByRole('textbox', {
+      name: 'Escreva para quem reclamou',
+    })
+    await userEvent.type(field, 'Maria, vamos ligar para a UBS.')
+    detail = () => apiErrorResponse(500)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }))
+
+    expect(
+      await screen.findByText(/Sua mensagem não foi enviada/)
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        calledPaths(fetchMock).filter(p => p === DETAIL_PATH).length
+      ).toBeGreaterThan(1)
+    )
+    await settle()
+    expect(field).toHaveValue('Maria, vamos ligar para a UBS.')
+    expect(
+      screen.queryByRole('button', { name: 'Tentar de novo' })
+    ).not.toBeInTheDocument()
   })
 
   it('keeps the name of the person out of the browser tab', async () => {
