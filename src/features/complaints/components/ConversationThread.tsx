@@ -1,24 +1,29 @@
 import { cn } from '@shared/utils/cn'
 
 import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
-import type { ConversationEntry } from '../utils/conversationOf'
+import type { ComplaintDetail } from '../services/complaintsApi'
+import { type ConversationEntry, conversationOf } from '../utils/conversationOf'
 import { formatReceivedAt } from '../utils/formatReceivedAt'
+import { ConversationAttachment } from './ConversationAttachment'
 
 const { conversation: content, faladoriaTeam } = COMPLAINTS_CONTENT
 
 interface ConversationThreadProps {
-  entries: readonly ConversationEntry[]
-  personName?: string
+  complaint: ComplaintDetail
 }
 
 const When = ({ at }: { at: string }) => (
   <time dateTime={at}>{formatReceivedAt(at)}</time>
 )
 
+const BUBBLE = 'rounded-2xl px-4 py-3 text-base wrap-break-word lg:text-sm'
+
 const Bubble = ({
+  complaintId,
   entry,
   personName,
 }: {
+  complaintId: string
   entry: ConversationEntry
   personName: string
 }) => {
@@ -43,31 +48,47 @@ const Bubble = ({
       <p className='text-sm text-slate-600'>
         {from} · <When at={entry.at} />
       </p>
-      <p
-        className={cn(
-          'rounded-2xl px-4 py-3 text-base wrap-break-word whitespace-pre-line lg:text-sm',
-          fromTeam
-            ? 'rounded-tr-sm bg-violet-100 text-slate-900'
-            : 'rounded-tl-sm bg-slate-100 text-slate-900',
-          entry.kind === 'attachment' && 'text-slate-600 italic'
-        )}
-      >
-        {entry.kind === 'attachment' ? content.attachment : entry.text}
-      </p>
+      {entry.kind === 'attachment' ? (
+        <div
+          className={cn(BUBBLE, 'rounded-tl-sm bg-slate-100 text-slate-900')}
+        >
+          <ConversationAttachment
+            complaintId={complaintId}
+            attachment={entry.attachment}
+            personName={personName}
+          />
+        </div>
+      ) : (
+        <p
+          className={cn(
+            BUBBLE,
+            'whitespace-pre-line',
+            fromTeam
+              ? 'rounded-tr-sm bg-violet-100 text-slate-900'
+              : 'rounded-tl-sm bg-slate-100 text-slate-900'
+          )}
+        >
+          {entry.text}
+        </p>
+      )}
     </div>
   )
 }
 
 /** The messages, oldest first: the person on the left, the team on the right. */
-export const ConversationThread = ({
-  entries,
-  personName = content.person,
-}: ConversationThreadProps) => (
-  <ol aria-label={content.messagesLabel} className='flex flex-col gap-4'>
-    {entries.map(entry => (
-      <li key={`${entry.kind}-${entry.at}`} className='flex flex-col'>
-        <Bubble entry={entry} personName={personName} />
-      </li>
-    ))}
-  </ol>
-)
+export const ConversationThread = ({ complaint }: ConversationThreadProps) => {
+  const personName = complaint.contactName ?? content.person
+  return (
+    <ol aria-label={content.messagesLabel} className='flex flex-col gap-4'>
+      {conversationOf(complaint).map(entry => (
+        <li key={`${entry.kind}-${entry.at}`} className='flex flex-col'>
+          <Bubble
+            complaintId={complaint.id}
+            entry={entry}
+            personName={personName}
+          />
+        </li>
+      ))}
+    </ol>
+  )
+}

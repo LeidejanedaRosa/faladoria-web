@@ -8,7 +8,6 @@ import { useInviteFlow } from '../hooks/useInviteFlow'
 import { useMarkAsRead } from '../hooks/useMarkAsRead'
 import { useSendMessage } from '../hooks/useSendMessage'
 import type { ComplaintDetail } from '../services/complaintsApi'
-import { conversationOf } from '../utils/conversationOf'
 import { inviteErrorMessage } from '../utils/inviteErrorMessage'
 import { sendErrorMessage } from '../utils/sendErrorMessage'
 import { ConversationReply } from './ConversationReply'
@@ -68,10 +67,7 @@ export const ComplaintConversation = ({
 
   return (
     <div ref={endRef} className='flex flex-col gap-6'>
-      <ConversationThread
-        entries={conversationOf(complaint)}
-        personName={complaint.contactName}
-      />
+      <ConversationThread complaint={complaint} />
       {complaint.citizenMessaging && (
         <div
           ref={rescue.areaRef}
