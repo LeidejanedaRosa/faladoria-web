@@ -20,6 +20,7 @@ describe('navItemsFor', () => {
     expect(paths('admin', 'settings')).toEqual([
       '/dashboard/cidades',
       '/dashboard/classificacoes',
+      '/dashboard/locais',
     ])
     expect(paths('admin', 'main')).not.toContain('/dashboard/classificacoes')
     expect(paths('assistant', 'settings')).toEqual([])

@@ -16,6 +16,7 @@ export const PANEL_CONTENT = {
     home: 'Início',
     serviceAreas: 'Cidades atendidas',
     categories: 'Classificações',
+    places: 'Locais de atendimento',
     settings: 'Configurações',
   },
   folders: {
