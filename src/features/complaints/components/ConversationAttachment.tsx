@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type RefCallback, useCallback, useRef, useState } from 'react'
 
 import { Button, FormAlert } from '@shared/components/ui'
 
@@ -22,22 +22,19 @@ const download = (url: string) => {
   link.remove()
 }
 
-const focusOnMount = (node: HTMLElement | null) => node?.focus()
-
 interface MediaProps {
   url: string
+  focusRef: RefCallback<HTMLElement>
   mediaType: Exclude<AttachmentMediaType, 'document'>
   personName: string
   /** The link lasts 5 minutes: past it, the file no longer loads. */
   onExpired: () => void
 }
 
-/**
- * The opened file, in place of the button. The new control takes the focus, or it would fall back
- * to the top of the page with the button gone.
- */
+/** The opened file, in place of the button. */
 const AttachmentMedia = ({
   url,
+  focusRef,
   mediaType,
   personName,
   onExpired,
@@ -46,7 +43,7 @@ const AttachmentMedia = ({
     return (
       // The person's own WhatsApp recording: there are no captions to offer.
       // eslint-disable-next-line jsx-a11y/media-has-caption
-      <audio ref={focusOnMount} controls src={url} onError={onExpired}>
+      <audio ref={focusRef} controls src={url} onError={onExpired}>
         <a href={url}>{content.open.audio}</a>
       </audio>
     )
@@ -55,7 +52,7 @@ const AttachmentMedia = ({
     return (
       // eslint-disable-next-line jsx-a11y/media-has-caption -- the person's own video: no captions exist
       <video
-        ref={focusOnMount}
+        ref={focusRef}
         controls
         src={url}
         onError={onExpired}
@@ -74,7 +71,7 @@ const AttachmentMedia = ({
         className='max-h-80 w-auto rounded-lg object-contain'
       />
       <a
-        ref={focusOnMount}
+        ref={focusRef}
         href={url}
         target='_blank'
         rel='noopener noreferrer'
@@ -84,6 +81,27 @@ const AttachmentMedia = ({
       </a>
     </figure>
   )
+}
+
+/**
+ * The control in focus is about to go (the button on opening, the file on expiring): its
+ * replacement takes the focus, or it would fall back to the top of the page. Only if the focus was
+ * still here: the person may have moved on to the reply while the link came.
+ */
+const useFocusHandOver = () => {
+  const areaRef = useRef<HTMLDivElement>(null)
+  const pendingFocus = useRef(false)
+  const handOverFocus = () => {
+    pendingFocus.current =
+      areaRef.current?.contains(document.activeElement) ?? false
+  }
+  const takeFocus = useCallback((node: HTMLElement | null) => {
+    if (node && pendingFocus.current) {
+      pendingFocus.current = false
+      node.focus()
+    }
+  }, [])
+  return { areaRef, handOverFocus, takeFocus }
 }
 
 interface OpenableAttachmentProps {
@@ -100,6 +118,7 @@ const OpenableAttachment = ({
   const open = useOpenAttachment(complaintId, id)
   const [url, setUrl] = useState<string>()
   const [notice, setNotice] = useState({ text: '', isError: false })
+  const { areaRef, handOverFocus, takeFocus } = useFocusHandOver()
 
   const onOpen = () => {
     setNotice({ text: '', isError: false })
@@ -111,6 +130,7 @@ const OpenableAttachment = ({
           download(link.url)
           setNotice({ text: content.downloading, isError: false })
         } else {
+          handOverFocus()
           setUrl(link.url)
         }
       },
@@ -123,20 +143,23 @@ const OpenableAttachment = ({
     undefined
 
   return (
-    <div className='flex flex-col items-start gap-3'>
+    <div ref={areaRef} className='flex flex-col items-start gap-3'>
       <p>{content.sent[mediaType]}</p>
       {url && mediaType !== 'document' ? (
         <AttachmentMedia
           url={url}
+          focusRef={takeFocus}
           mediaType={mediaType}
           personName={personName}
           onExpired={() => {
+            handOverFocus()
             setUrl(undefined)
             setNotice({ text: content.expired, isError: true })
           }}
         />
       ) : (
         <Button
+          ref={takeFocus}
           variant='secondary'
           onClick={onOpen}
           isLoading={open.isPending}
