@@ -29,8 +29,10 @@ const Address = () => (
   <output data-testid='search'>{useLocation().search}</output>
 )
 
+// One city and the assistant's role: no place to choose and no extra request (the admin reads the
+// served cities and the team). Only "Responsável" stands before the folders.
 const renderFile = ({
-  role = 'admin',
+  role = 'assistant',
   at = '/dashboard',
   withCounts = true,
 }: {
@@ -41,7 +43,11 @@ const renderFile = ({
   render(
     <MemoryRouter initialEntries={[at]}>
       <ComplaintFile
-        viewer={{ id: 'usr_ana', role }}
+        viewer={{
+          id: 'usr_ana',
+          role,
+          assignedCities: [{ city: 'Varginha', state: 'MG' }],
+        }}
         countsByStatus={withCounts ? COUNTS : undefined}
       />
       <Address />
@@ -148,6 +154,8 @@ describe('ComplaintFile', () => {
       const user = userEvent.setup()
       const selected = () => screen.getByRole('tab', { selected: true })
 
+      // From the last filter: jsdom has no CSS, so the phone's "Filtrar" button stays tabbable.
+      screen.getByRole('combobox', { name: 'Responsável' }).focus()
       await user.tab()
       expect(selected()).toHaveFocus()
       expect(
@@ -177,6 +185,7 @@ describe('ComplaintFile', () => {
     renderFile()
     await screen.findByText('Nenhuma reclamação nesta pasta.')
     const user = userEvent.setup()
+    screen.getByRole('combobox', { name: 'Responsável' }).focus()
 
     await user.tab()
     await user.tab()

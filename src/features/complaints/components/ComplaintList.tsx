@@ -6,6 +6,7 @@ import { cn } from '@shared/utils/cn'
 import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
 import type { StatusGroup } from '../data/statusGroups'
 import { useComplaints } from '../hooks/useComplaints'
+import type { ComplaintListFilter } from '../services/complaintsApi'
 import { COMPLAINT_COLUMNS } from './complaintColumns'
 import { ComplaintItem } from './ComplaintItem'
 
@@ -42,6 +43,9 @@ const ListHeader = ({ isManager }: { isManager: boolean }) => (
 
 interface ComplaintListProps {
   group: StatusGroup
+  filter: ComplaintListFilter
+  /** Some filter is on: an empty folder says so, or it would look empty for everyone. */
+  isFiltered: boolean
   viewerId: string
   isManager: boolean
 }
@@ -49,10 +53,12 @@ interface ComplaintListProps {
 /** The cases of one folder, newest first; older pages on request. */
 export const ComplaintList = ({
   group,
+  filter,
+  isFiltered,
   viewerId,
   isManager,
 }: ComplaintListProps) => {
-  const query = useComplaints(group.statuses)
+  const query = useComplaints(group.statuses, filter)
   const { targetRef, isRetrying, retry } = useRecoveryFocus<HTMLDivElement>(
     query.refetch
   )
@@ -87,7 +93,7 @@ export const ComplaintList = ({
     <div ref={targetRef} tabIndex={-1} className='focus:outline-none'>
       {complaints.length === 0 ? (
         <p className='p-8 text-center text-base text-slate-600'>
-          {content.empty}
+          {isFiltered ? content.emptyFiltered : content.empty}
         </p>
       ) : (
         <>
