@@ -10,6 +10,7 @@ export const PANEL_ROUTES = {
   root: '/dashboard',
   complaints: '/dashboard/reclamacoes',
   serviceAreas: '/dashboard/cidades',
+  categories: '/dashboard/classificacoes',
   team: '/dashboard/equipe',
   managers: '/dashboard/gestores',
 } as const

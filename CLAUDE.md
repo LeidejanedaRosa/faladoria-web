@@ -64,6 +64,14 @@ src/
 │   │   ├── services/      # Calls to /api/complaints/counts
 │   │   ├── utils/         # initialsOf
 │   │   └── index.ts       # Public API for other features (RequireRole, usePanelUser, PanelOutletContext)
+│   ├── complaint-categories/ # Classifications (/dashboard/classificacoes, admin only): add, rename, remove, reactivate
+│   │   ├── components/    # add and rename forms, list, row, remove dialog
+│   │   ├── data/          # categoriesContent (MAX_CATEGORY_NAME_LENGTH)
+│   │   ├── hooks/         # useCategories, mutations, useCategoryActions
+│   │   ├── pages/         # CategoriesPage, CategoriesRoute (RequireRole + page, one lazy chunk)
+│   │   ├── schemas/       # categoryNameSchema
+│   │   ├── services/      # /api/complaint-categories/*
+│   │   └── utils/         # categoryErrorMessage
 │   ├── service-areas/     # Served cities (/dashboard/cidades, admin only)
 │   │   ├── components/    # CityFields (state + IBGE city), add/edit forms, list, row, remove dialog
 │   │   ├── data/          # serviceAreasContent, brazilianStates
@@ -71,7 +79,7 @@ src/
 │   │   ├── pages/         # ServiceAreasPage, ServiceAreasRoute (RequireRole + page, one lazy chunk)
 │   │   ├── schemas/       # cityLocationSchema
 │   │   ├── services/      # /api/service-areas/*, IBGE localities
-│   │   ├── utils/         # serviceAreaErrorMessage, formatDay
+│   │   ├── utils/         # serviceAreaErrorMessage
 │   │   └── index.ts       # Public API for other features (useServiceAreas, ServiceArea)
 │   ├── users/             # Accounts: team and managers folders (/dashboard/equipe, /dashboard/gestores), each with drawers at /:userId and /nova, admin only
 │   │   ├── components/    # AccountList/Item, FilteredAccountList, AccountFilters (state → city → search), StatusBadge, LoadError, NewAccountForm, AccountSection, AccountDetailsForm, AccountCitiesField, PasswordSection, AccessSection, RoleField (+ FixedRole), CityTagsField, TemporaryPasswordDialog, HistorySection (staff-actions history with account and city names)
@@ -100,7 +108,7 @@ src/
 │   └── notifications/     # future: one feature per API domain
 └── shared/
     ├── components/
-    │   ├── ui/            # Reusable UI (icons, AccessibleLink, WhatsAppCTA, Button, TextField, PasswordField, SelectField, Combobox, ConfirmDialog, Drawer, Tabs (badge, default tab, onSelect), FormAlert, StatusMessage (can be screen-reader only), LoadError, LoadMore)
+    │   ├── ui/            # Reusable UI (icons, AccessibleLink, WhatsAppCTA, Button, TextField, PasswordField, SelectField, Combobox, ConfirmDialog, Drawer, Tabs (badge, default tab, onSelect), FormAlert, StatusMessage (can be screen-reader only), LoadError, LoadMore, StatusFilter (Ativas/Removidas links))
     │   ├── layout/        # Header, Footer, Container, PageShell
     │   ├── error/         # ErrorBoundary, SectionErrorFallback
     │   └── seo/           # JsonLdScript, BreadcrumbSchema
@@ -108,7 +116,7 @@ src/
     ├── hooks/             # Shared hooks (useDocumentMeta, useFocusTrap, useRecoveryFocus, useLoadMoreFocus, useCloseToList, useSidebar, useCombobox, useModalDialog, etc.)
     ├── lib/               # Sentry, api/ (HTTP client for faladoria-backend)
     ├── types/
-    └── utils/             # cn, slugify, formatPercentage, reportWebVitals, normalizeForSearch, rankMatches, joinIds, mergeRefs, isFocusLost
+    └── utils/             # cn, slugify, formatPercentage, reportWebVitals, normalizeForSearch, rankMatches, joinIds, mergeRefs, isFocusLost, formatDay (Brasília day), listStatus (?situacao=removidas)
 ```
 
 **Splitting criterion**: If only one feature uses it → goes into that feature. If two or more features use it → goes into `shared/`.

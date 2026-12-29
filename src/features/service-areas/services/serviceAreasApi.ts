@@ -1,6 +1,7 @@
 import { apiRequest } from '@shared/lib/api'
+import type { ListStatus } from '@shared/utils/listStatus'
 
-export type ServiceAreaStatus = 'active' | 'removed'
+export type ServiceAreaStatus = ListStatus
 
 export interface ServiceArea {
   id: string

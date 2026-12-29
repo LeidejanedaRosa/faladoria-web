@@ -14,6 +14,7 @@ export { Combobox } from './Combobox'
 export { ConfirmDialog } from './ConfirmDialog'
 export { LoadError } from './LoadError'
 export { LoadMore } from './LoadMore'
+export { StatusFilter } from './StatusFilter'
 
 export {
   ActivityIcon,
@@ -35,6 +36,7 @@ export {
   HomeIcon,
   HeartIcon,
   LocationIcon,
+  TagIcon,
   LockIcon,
   MegaphoneIcon,
   MenuIcon,

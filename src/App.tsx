@@ -81,6 +81,11 @@ const NewAccountDrawerPage = lazy(() =>
   }))
 )
 
+const CategoriesRoute = lazy(() =>
+  import('./features/complaint-categories/pages/CategoriesRoute').then(m => ({
+    default: m.CategoriesRoute,
+  }))
+)
 const ServiceAreasRoute = lazy(() =>
   import('./features/service-areas/pages/ServiceAreasRoute').then(m => ({
     default: m.ServiceAreasRoute,
@@ -139,6 +144,10 @@ function App() {
             <Route
               path={PANEL_ROUTES.serviceAreas}
               element={<ServiceAreasRoute />}
+            />
+            <Route
+              path={PANEL_ROUTES.categories}
+              element={<CategoriesRoute />}
             />
           </Route>
           <Route path='*' element={<NotFoundPage />} />

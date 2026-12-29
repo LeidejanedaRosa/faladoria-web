@@ -76,6 +76,9 @@ describe('PanelLayout', () => {
       within(settings).getByRole('link', { name: 'Cidades atendidas' })
     ).toHaveAttribute('href', '/dashboard/cidades')
     expect(
+      within(settings).getByRole('link', { name: 'Classificações' })
+    ).toHaveAttribute('href', '/dashboard/classificacoes')
+    expect(
       within(settings).queryByRole('link', { name: 'Equipe' })
     ).not.toBeInTheDocument()
   })

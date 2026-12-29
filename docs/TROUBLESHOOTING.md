@@ -4,6 +4,22 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## `setFocus` do react-hook-form não move o foco logo depois do `reset`
+
+**Data**: 2026-12-29
+
+**Sintoma**: depois de adicionar uma classificação, o foco devia voltar para o campo vazio, mas
+ficava no botão "Adicionar classificação". O teste `toHaveFocus` falhava, e um `console.log` do
+`document.activeElement` logo depois do `setFocus('name')` mostrava o botão.
+
+**Causa raiz**: o `setFocus` foi chamado no mesmo instante do `reset({ name: '' })`, e não teve
+efeito. No formulário de renomear, o `setFocus` dentro de um `useEffect`, sem `reset`, funciona.
+
+**Solução**: uma `ref` própria no campo, unida à do `register` com `mergeRefs`, e
+`nameRef.current?.focus()`. É o mesmo caminho do formulário de Cidades (`cityInputRef`).
+
+---
+
 ## O evento `download` não chega no WebKit do Playwright
 
 **Data**: 2026-12-29

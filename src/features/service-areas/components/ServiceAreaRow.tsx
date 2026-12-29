@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
 
 import { Button } from '@shared/components/ui'
+import { formatDay } from '@shared/utils/formatDay'
 
 import { SERVICE_AREAS_CONTENT } from '../data/serviceAreasContent'
 import type { ServiceArea } from '../services/serviceAreasApi'
-import { formatDay } from '../utils/formatDay'
 import { EditServiceAreaForm } from './EditServiceAreaForm'
 
 const { list, row } = SERVICE_AREAS_CONTENT

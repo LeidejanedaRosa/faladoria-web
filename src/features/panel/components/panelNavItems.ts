@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 
 import type { UserRole } from '@features/auth'
-import { HomeIcon, LocationIcon } from '@shared/components/ui'
+import { HomeIcon, LocationIcon, TagIcon } from '@shared/components/ui'
 import { PANEL_ROUTES } from '@shared/data/routes'
 import type { IconProps } from '@shared/types/icon'
 
@@ -37,6 +37,13 @@ export const PANEL_NAV_ITEMS: readonly PanelNavItem[] = [
     to: PANEL_ROUTES.serviceAreas,
     label: PANEL_CONTENT.nav.serviceAreas,
     icon: LocationIcon,
+    roles: ['admin'],
+    group: 'settings',
+  },
+  {
+    to: PANEL_ROUTES.categories,
+    label: PANEL_CONTENT.nav.categories,
+    icon: TagIcon,
     roles: ['admin'],
     group: 'settings',
   },
