@@ -22,17 +22,20 @@ export const isTeamCounts = (
   counts: ComplaintCounts
 ): counts is TeamComplaintCounts => 'unread' in counts
 
-/** A whole state, or one city in it; nothing for everything the role sees. */
-export interface CountsPlace {
+/** The same filter as the list (F314), so each folder's number matches it. Empty: everything the
+ * role sees. */
+export interface CountsFilter {
   state?: string
   city?: string
+  assignment?: 'mine' | 'unassigned'
+  assignedTo?: string
 }
 
 export const fetchComplaintCounts = (
-  place: CountsPlace,
+  filter: CountsFilter,
   signal?: AbortSignal
 ) =>
   apiRequest<ComplaintCounts>('/api/complaints/counts', {
-    query: { ...place },
+    query: { ...filter },
     signal,
   })

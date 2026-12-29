@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 
 import { ROLE_LABELS } from '@features/auth'
-import { ComplaintFile, useComplaintPlace } from '@features/complaints'
+import { ComplaintFile, useComplaintListFilter } from '@features/complaints'
 import { LoadError } from '@shared/components/ui'
 import { useDocumentMeta } from '@shared/hooks/useDocumentMeta'
 import { useRecoveryFocus } from '@shared/hooks/useRecoveryFocus'
@@ -24,7 +24,7 @@ const ManagerComplaints = ({ user }: PanelOutletContext) => {
     data: counts,
     isError,
     refetch,
-  } = useComplaintCounts(useComplaintPlace(user))
+  } = useComplaintCounts(useComplaintListFilter(user))
   const { targetRef, isRetrying, retry } =
     useRecoveryFocus<HTMLDivElement>(refetch)
 
@@ -47,7 +47,7 @@ const ManagerComplaints = ({ user }: PanelOutletContext) => {
 }
 
 const TeamComplaints = ({ user }: PanelOutletContext) => {
-  const { data: counts } = useComplaintCounts(useComplaintPlace(user))
+  const { data: counts } = useComplaintCounts(useComplaintListFilter(user))
 
   return (
     <>

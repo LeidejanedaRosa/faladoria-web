@@ -127,14 +127,6 @@ describe('ComplaintFilters', () => {
     expect(handlers.onClear).toHaveBeenCalled()
   })
 
-  it('says why the folders lose their numbers once a person is chosen', () => {
-    show({ ...NONE, assignee: MINE })
-
-    expect(
-      screen.getByText(/Os números das pastas não aparecem/)
-    ).toBeInTheDocument()
-  })
-
   it('opens and closes the fields behind the phone button, counting the place once', async () => {
     show({ state: 'MG', city: 'Varginha', assignee: MINE })
     const toggle = screen.getByRole('button', { name: 'Filtrar (2)' })

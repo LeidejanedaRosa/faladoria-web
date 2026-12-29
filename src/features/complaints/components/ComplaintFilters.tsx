@@ -174,9 +174,6 @@ export const ComplaintFilters = ({
           </Button>
         )}
       </form>
-      {filters.assignee && (
-        <p className='text-sm text-slate-600'>{content.countsHidden}</p>
-      )}
     </div>
   )
 }
