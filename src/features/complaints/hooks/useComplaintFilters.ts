@@ -35,16 +35,23 @@ export interface FilterOptions {
   hasAssignee: boolean
 }
 
+const NONE = [] as const
+
 const useFilterOptions = (viewer: FilterViewer): FilterOptions => {
   const isAdmin = viewer.role === 'admin'
-  const { data: areas } = useServiceAreas('active', isAdmin)
-  const { data: members } = useTeamMembers(isAdmin)
-  const cities = isAdmin ? areas : viewer.assignedCities
+  const areas = useServiceAreas('active', isAdmin)
+  const members = useTeamMembers(isAdmin)
+  // A failed list counts as empty: a value from the address it can't confirm is then dropped, so
+  // the fields never show "Todos" over a list still filtered by it. The address keeps the value.
+  const cities = isAdmin
+    ? (areas.data ?? (areas.isError ? NONE : undefined))
+    : viewer.assignedCities
   const places = useMemo(() => cities && placesOf(cities), [cities])
   const people = useMemo(() => {
     if (!isAdmin) return []
-    return members?.filter(member => member.id !== viewer.id)
-  }, [isAdmin, members, viewer.id])
+    const found = members.data ?? (members.isError ? NONE : undefined)
+    return found?.filter(member => member.id !== viewer.id)
+  }, [isAdmin, members.data, members.isError, viewer.id])
   return { places, people, hasAssignee: viewer.role !== 'manager' }
 }
 
