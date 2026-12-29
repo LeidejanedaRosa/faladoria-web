@@ -1,4 +1,4 @@
-// Brasília time: a city added at 22:00 UTC-3 must not show the next day.
+// Brasília time: something done at 22:00 UTC-3 must not show the next day.
 const dayFormatter = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: '2-digit',

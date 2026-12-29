@@ -1,15 +1,14 @@
-import { FormAlert, StatusMessage } from '@shared/components/ui'
+import { FormAlert, StatusFilter, StatusMessage } from '@shared/components/ui'
 import { useDocumentMeta } from '@shared/hooks/useDocumentMeta'
+import { listStatusOf } from '@shared/utils/listStatus'
 import { useSearchParams } from 'react-router-dom'
 
 import { AddServiceAreaForm } from '../components/AddServiceAreaForm'
 import { RemoveServiceAreaDialog } from '../components/RemoveServiceAreaDialog'
 import { ServiceAreaList } from '../components/ServiceAreaList'
-import { StatusFilter } from '../components/StatusFilter'
 import { SERVICE_AREAS_CONTENT } from '../data/serviceAreasContent'
 import { useServiceAreaActions } from '../hooks/useServiceAreaActions'
 import { useServiceAreas } from '../hooks/useServiceAreas'
-import type { ServiceAreaStatus } from '../services/serviceAreasApi'
 import { serviceAreaErrorMessage } from '../utils/serviceAreaErrorMessage'
 
 const content = SERVICE_AREAS_CONTENT
@@ -23,8 +22,7 @@ const SectionHeading = ({ id, children }: { id: string; children: string }) => (
 export const ServiceAreasPage = () => {
   useDocumentMeta({ title: content.metaTitle, robots: 'noindex, nofollow' })
   const [searchParams] = useSearchParams()
-  const status: ServiceAreaStatus =
-    searchParams.get('situacao') === 'removidas' ? 'removed' : 'active'
+  const status = listStatusOf(searchParams)
   // Only for the counts in the filter: the list reads the same cache.
   const activeAreas = useServiceAreas('active')
   const removedAreas = useServiceAreas('removed')
@@ -68,6 +66,8 @@ export const ServiceAreasPage = () => {
             {content.list.heading}
           </h2>
           <StatusFilter
+            label={content.list.tabsLabel}
+            labels={content.list}
             current={status}
             counts={{
               active: activeAreas.data?.length,
