@@ -43,6 +43,7 @@ export const COMPLAINTS_CONTENT = {
     anyone: 'Todos',
     mine: 'Comigo',
     unassigned: 'Sem responsável',
+    loadingPeople: 'Carregando…',
     closedAccount: (name: string) => `${name} (conta desativada)`,
     clear: 'Limpar filtros',
   },

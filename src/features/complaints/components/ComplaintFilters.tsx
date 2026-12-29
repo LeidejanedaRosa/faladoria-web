@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 
+import type { TeamMember } from '@features/users'
 import { Button, SelectField } from '@shared/components/ui'
 import { cn } from '@shared/utils/cn'
 
@@ -81,17 +82,8 @@ interface AssigneeFieldProps {
   onChange: (assignee: string) => void
 }
 
-const AssigneeField = ({
-  value,
-  people = [],
-  onChange,
-}: AssigneeFieldProps) => (
-  <SelectField
-    label={content.assignee}
-    className={FIELD_WIDTH}
-    value={value}
-    onChange={event => onChange(event.target.value)}
-  >
+const AssigneeOptions = ({ people }: { people: readonly TeamMember[] }) => (
+  <>
     <option value=''>{content.anyone}</option>
     <option value={MINE}>{content.mine}</option>
     <option value={UNASSIGNED}>{content.unassigned}</option>
@@ -102,6 +94,24 @@ const AssigneeField = ({
           : person.name}
       </option>
     ))}
+  </>
+)
+
+// While the team loads, a person from the address has no option yet: "Todos" would show over a
+// list already filtered by them. The field waits, disabled, saying so.
+const AssigneeField = ({ value, people, onChange }: AssigneeFieldProps) => (
+  <SelectField
+    label={content.assignee}
+    className={FIELD_WIDTH}
+    value={value}
+    disabled={!people}
+    onChange={event => onChange(event.target.value)}
+  >
+    {people ? (
+      <AssigneeOptions people={people} />
+    ) : (
+      <option value={value}>{content.loadingPeople}</option>
+    )}
   </SelectField>
 )
 
