@@ -18,7 +18,7 @@ cada pedido no histórico de ações. Até a conta do R2 existir (F306), a rota 
 
 ```
 anexo na conversa     clique                     resultado
-imagem                POST /attachments/access   <img> na bolha + "Abrir em tamanho real" (nova aba)
+imagem                POST /attachments/access   <img> na bolha + botão "Abrir em tamanho real"
 áudio / vídeo         POST /attachments/access   <audio>/<video controls> na bolha
 documento             POST /attachments/access   download (o storage manda Content-Disposition)
 sem `attachment`      nenhum                     "Enviou um anexo que não pode ser aberto aqui."
@@ -36,13 +36,22 @@ sem `attachment`      nenhum                     "Enviou um anexo que não pode 
   tamanho real). Sem isso, ele cairia no topo da página.
 - **Sem legenda em áudio e vídeo**: a regra `jsx-a11y/media-has-caption` está desligada só nessas
   duas linhas. A gravação é da própria pessoa, pelo WhatsApp, e não existe legenda para oferecer.
-- **Link de tamanho real com 44px de altura no celular** (alvo de toque, WCAG 2.2), e
-  `rel="noopener noreferrer"` para a aba nova não controlar o painel.
+- **"Abrir em tamanho real" pede um link novo a cada clique** (achado do CodeRabbit). Um link guardado
+  venceria em 5 minutos, e a aba nova abriria um erro do storage sem jeito de pedir outro. A aba
+  abre vazia no próprio clique, porque uma aba aberta depois da resposta é bloqueada como pop-up.
+  Antes de receber o endereço, ela perde o `opener`: sem isso, a página do storage poderia mandar o
+  painel para outro endereço (_reverse tabnabbing_). Link que não é `https` ou erro da API fecham a
+  aba; pop-up bloqueado mostra o erro genérico, sem pedir o link.
+- **Foco só se ele ainda estiver no anexo**: a pessoa pode ir para a resposta enquanto o link vem, e
+  o foco não é puxado de volta. Quando o arquivo vence e some, o foco volta para o botão.
+- **Botão de tamanho real com 44px de altura no celular** (alvo de toque, WCAG 2.2).
 
 **Alternativas rejeitadas**:
 
 - **Pedir os links ao abrir a conversa**: registraria acessos que ninguém fez e venceria antes do
   clique.
+- **Tirar o tamanho real** (o zoom do navegador amplia): perderia o detalhe de uma foto de receita
+  ou de documento.
 - **Baixar com `fetch` e mostrar por `blob:`**: exigiria CORS no storage e seguraria vídeos inteiros
   na memória.
 - **Transcrever o áudio** (legenda automática): seria um projeto do backend, fora do MVP.
