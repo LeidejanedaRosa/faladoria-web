@@ -33,6 +33,31 @@ describe('useComplaints', () => {
     )
   })
 
+  it('sends the filter with every page, and keeps each filter in its own cache entry', async () => {
+    const fetchMock = stubApi()
+    fetchMock.mockImplementation(async () => jsonResponse({ complaints: [] }))
+
+    const { result, rerender } = renderHook(
+      ({ filter }) => useComplaints(['inReview'], filter),
+      {
+        wrapper: createQueryWrapper(),
+        initialProps: {
+          filter: { state: 'MG', city: 'Varginha', assignedTo: 'usr_ana' },
+        },
+      }
+    )
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    rerender({
+      filter: { state: 'MG', city: 'Varginha', assignedTo: 'usr_bia' },
+    })
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+
+    expect(requestedUrl(fetchMock)).toBe(
+      `${TEST_API_URL}/api/complaints?status=inReview&state=MG&city=Varginha&assignedTo=usr_ana`
+    )
+    expect(requestedUrl(fetchMock, 1)).toContain('assignedTo=usr_bia')
+  })
+
   it('follows the cursor for the next page and stops when it is missing', async () => {
     const fetchMock = stubApi()
     fetchMock

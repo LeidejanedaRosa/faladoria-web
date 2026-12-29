@@ -325,4 +325,55 @@ describe('ComplaintFile', () => {
       expect(screen.getByText('Antiga').closest('li')).toHaveFocus()
     })
   })
+
+  describe('filters', () => {
+    it('asks the list for the filters in the address', async () => {
+      const fetchMock = stubApi()
+      fetchMock.mockResolvedValue(jsonResponse({ complaints: [] }))
+      renderFile({
+        at: '/dashboard?situacao=em-analise&responsavel=sem-responsavel',
+      })
+
+      await screen.findByText(
+        'Nenhuma reclamação nesta pasta com esses filtros.'
+      )
+      const asked = new URL(requestedUrl(fetchMock)).searchParams
+      expect(asked.get('assignment')).toBe('unassigned')
+      expect(asked.getAll('status')).toEqual(['inReview'])
+    })
+
+    it('asks again, without the filter, once it is cleared', async () => {
+      const fetchMock = stubApi()
+      // A new Response each time: a body can be read only once.
+      fetchMock.mockImplementation(async () => jsonResponse({ complaints: [] }))
+      renderFile({ at: '/dashboard?responsavel=comigo' })
+      await screen.findByText(
+        'Nenhuma reclamação nesta pasta com esses filtros.'
+      )
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Limpar filtros' })
+      )
+
+      expect(
+        await screen.findByText('Nenhuma reclamação nesta pasta.')
+      ).toBeInTheDocument()
+      expect(
+        new URL(requestedUrl(fetchMock, 1)).searchParams.has('assignment')
+      ).toBe(false)
+    })
+
+    it('hides the folder numbers with a person chosen: they count every case', () => {
+      answerByStatus(stubApi())
+      renderFile({ at: '/dashboard?responsavel=comigo' })
+
+      expectTabs([
+        'Em aberto',
+        'Em análise',
+        'Em andamento',
+        'Concluídas',
+        'Encerradas',
+      ])
+    })
+  })
 })
