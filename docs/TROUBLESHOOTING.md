@@ -4,6 +4,22 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## O foco no `<audio controls>` falha no teste unitário
+
+**Data**: 2026-12-29
+
+**Sintoma**: o teste "a pessoa abre o áudio e o foco vai para o player" falhava no Vitest
+(`toHaveFocus`), mas no Chromium o foco estava no `<audio>`.
+
+**Causa raiz**: o jsdom não desenha os controles de mídia, e por isso não considera um `<audio>` ou
+`<video>` focável: o `focus()` não faz nada. No navegador, os controles existem e o elemento recebe o
+foco.
+
+**Solução**: o teste unitário confere só que o player entrou no lugar do botão. O foco é conferido no
+E2E (`tests/panel/complaint-attachments.spec.ts`), nos cinco projetos do Playwright.
+
+---
+
 ## Testes de nome acessível quebram ao subir o jsdom de 25 para 31
 
 **Data**: 2026-12-28

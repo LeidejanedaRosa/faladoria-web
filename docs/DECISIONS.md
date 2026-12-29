@@ -6,6 +6,52 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-29 — Anexos na aba Conversa: link pedido no clique, só https
+
+**Contexto**: a pessoa manda fotos, áudios, vídeos e documentos pelo WhatsApp. A Conversa só dizia
+"Enviou um anexo". O backend (F20) passou a mandar `attachment: {id, mediaType}` na linha do tempo e
+abriu `POST /api/complaints/attachments/access`, que devolve um link assinado de 5 minutos e registra
+cada pedido no histórico de ações. Até a conta do R2 existir (F306), a rota responde 503
+`ATTACHMENTS_UNAVAILABLE`.
+
+**Decisão**:
+
+```
+anexo na conversa     clique                     resultado
+imagem                POST /attachments/access   <img> na bolha + "Abrir em tamanho real" (nova aba)
+áudio / vídeo         POST /attachments/access   <audio>/<video controls> na bolha
+documento             POST /attachments/access   download (o storage manda Content-Disposition)
+sem `attachment`      nenhum                     "Enviou um anexo que não pode ser aberto aqui."
+```
+
+- **O link é pedido só no clique, como mutação** (`useOpenAttachment`), nunca ao abrir a conversa:
+  cada pedido vira registro de ação, e um link guardado em cache venceria em 5 minutos.
+- **O arquivo vai direto no `src`/`href`, sem `fetch`**: o navegador baixa do storage sem precisar de
+  CORS, e o painel não segura o arquivo na memória.
+- **Só link `https:` entra na página** (`isSafeLink`). Uma resposta quebrada ou adulterada com
+  `javascript:` ou `data:` viraria XSS ao entrar num `href` (OWASP A03); ela mostra o erro genérico.
+- **Link vencido**: se a mídia falha ao carregar (`onError`), o botão volta com "O link do anexo
+  venceu. Abra de novo."
+- **Foco**: o botão some ao abrir, então o foco vai para o controle novo (o player ou o link de
+  tamanho real). Sem isso, ele cairia no topo da página.
+- **Sem legenda em áudio e vídeo**: a regra `jsx-a11y/media-has-caption` está desligada só nessas
+  duas linhas. A gravação é da própria pessoa, pelo WhatsApp, e não existe legenda para oferecer.
+- **Link de tamanho real com 44px de altura no celular** (alvo de toque, WCAG 2.2), e
+  `rel="noopener noreferrer"` para a aba nova não controlar o painel.
+
+**Alternativas rejeitadas**:
+
+- **Pedir os links ao abrir a conversa**: registraria acessos que ninguém fez e venceria antes do
+  clique.
+- **Baixar com `fetch` e mostrar por `blob:`**: exigiria CORS no storage e seguraria vídeos inteiros
+  na memória.
+- **Transcrever o áudio** (legenda automática): seria um projeto do backend, fora do MVP.
+
+**Pendência**: quando o Nginx do Coolify ganhar uma CSP, ela precisa liberar o domínio do R2 em
+`img-src` e `media-src` (BACKLOG).
+
+---
+
 ## 2026-12-29 — Filtros das reclamações: lugar e responsável, no endereço
 
 **Contexto**: a lista de reclamações da página inicial do painel mostrava todos os casos de cada

@@ -12,7 +12,8 @@ Nenhuma no momento.
 ## Trabalho planejado
 
 - **Reclamações: próximas fatias**, na ordem. A lista por situação (DECISIONS, 2026-12-18), a gaveta
-  com o Resumo e a Conversa (DECISIONS, 2026-12-21) e os filtros (DECISIONS, 2026-12-29) já existem. O backend de todas está pronto.
+  com o Resumo e a Conversa (DECISIONS, 2026-12-21), os filtros e os anexos (DECISIONS, 2026-12-29)
+  já existem. O backend de todas está pronto.
   1. **Gaveta: aba Tratar**: classificar com os catálogos de categorias e locais, mudar a situação
      (F273), assumir o caso ou passar a alguém.
   2. **Configurações** de categorias e locais de ocorrência.
@@ -36,6 +37,10 @@ Nenhuma no momento.
     recalculam o `scrollLeft` quando a aba aberta ou os números mudam. Exemplo: celular deitado
     com "Encerradas" aberta, depois de pé. Conserto: um `ResizeObserver` na barra, que o jsdom não
     tem (o teste precisa simular). Raro, e a pessoa ainda chega lá arrastando ou pelas setas.
+
+- **CSP do painel com o domínio dos anexos** (junto com a configuração do Nginx no Coolify). Os
+  anexos carregam direto do R2 (DECISIONS, 2026-12-29, anexos). Uma CSP sem o domínio dele em
+  `img-src` e `media-src` faz as imagens, os áudios e os vídeos pararem de abrir em produção.
 
 - **Notificações do painel (o sino)**. A API já existe (`docs/API.md` do backend, seção 8): lista,
   total de não lidas, marcar uma ou todas como lidas. Falta desenhar a tela.
