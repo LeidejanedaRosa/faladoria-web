@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { LoadError } from '@shared/components/ui'
+import { EmptyList, LoadError } from '@shared/components/ui'
 import { useRecoveryFocus } from '@shared/hooks/useRecoveryFocus'
 import type { ListStatus } from '@shared/utils/listStatus'
 
@@ -56,7 +56,11 @@ export const PlaceList = ({
     refetch,
   } = useOccurrencePlaces(city, status)
   const { targetRef, isRetrying, retry } =
-    useRecoveryFocus<HTMLUListElement>(refetch)
+    useRecoveryFocus<HTMLElement>(refetch)
+  // One target for both outcomes of a retry: the rows, or the message that there are none.
+  const focusTarget = (node: HTMLElement | null) => {
+    targetRef.current = node
+  }
   // One row in edit at a time: opening another closes the first.
   const [editingId, setEditingId] = useState<string | null>(null)
 
@@ -73,15 +77,15 @@ export const PlaceList = ({
 
   if (places.length === 0) {
     return (
-      <p className='rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-base text-slate-600'>
+      <EmptyList ref={focusTarget}>
         {status === 'active' ? list.emptyActive : list.emptyRemoved}
-      </p>
+      </EmptyList>
     )
   }
 
   return (
     <ul
-      ref={targetRef}
+      ref={focusTarget}
       tabIndex={-1}
       className='rounded-xl border border-slate-200 bg-white'
     >
