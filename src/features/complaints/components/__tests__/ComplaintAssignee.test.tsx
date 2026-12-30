@@ -277,6 +277,26 @@ describe('ComplaintAssignee', () => {
       )
     })
 
+    it('should drop a failed claim once the admin passes the case, and keep the focus on the form', async () => {
+      const user = userEvent.setup()
+      setUp({ viewer: ADMIN, routes: { [CLAIM]: () => apiErrorResponse(500) } })
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Assumir caso' })
+      )
+      expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+      await passTo(user, LUANA.name)
+
+      expect(
+        await screen.findByText(/Caso passado para Luana Prado/)
+      ).toBeInTheDocument()
+      expect(
+        await screen.findByText('O caso está com Luana Prado.')
+      ).not.toHaveFocus()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
     it('should point to the team when nobody serves the city, in a new tab', async () => {
       setUp({ viewer: ADMIN, users: [JOAO, CARLA] })
 

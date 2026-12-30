@@ -19,6 +19,9 @@ export const useAssignment = (complaintId: string) => {
   const reassign = useMutation({
     mutationFn: (assigneeId: string) =>
       reassignComplaint(complaintId, assigneeId),
+    // A failed claim must not outlive the next action: its alert would stay, and its focus rule
+    // would pull the focus away from this form.
+    onMutate: () => claim.reset(),
     onSettled: refresh,
   })
   return { claim, reassign }
