@@ -29,6 +29,11 @@ export const useReassignForm = ({
   const selectRef = useRef<HTMLSelectElement>(null)
   const options = people.data?.filter(person => person.id !== currentId)
 
+  const choose = (id: string) => {
+    setChosen(id)
+    setFieldError('')
+  }
+
   const fail = (message: string) => {
     setFieldError(message)
     selectRef.current?.focus()
@@ -62,7 +67,7 @@ export const useReassignForm = ({
     people,
     options,
     chosen,
-    setChosen,
+    choose,
     error: fieldError || formError,
     passedTo,
     selectRef,

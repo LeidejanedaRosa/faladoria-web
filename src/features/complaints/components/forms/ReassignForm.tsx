@@ -66,7 +66,7 @@ export const ReassignForm = ({
     people,
     options,
     chosen,
-    setChosen,
+    choose,
     error,
     passedTo,
     selectRef,
@@ -87,7 +87,7 @@ export const ReassignForm = ({
           error={error}
           aria-required
           value={chosen}
-          onChange={event => setChosen(event.target.value)}
+          onChange={event => choose(event.target.value)}
           className='sm:flex-1'
         >
           <option value=''>

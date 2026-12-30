@@ -247,6 +247,12 @@ describe('ComplaintAssignee', () => {
       expect(screen.getByText('Escolha a assistente.')).toBeInTheDocument()
       expect(screen.getByLabelText('Passar para')).toHaveFocus()
       expect(calledPaths(fetchMock)).not.toContain(REASSIGN)
+
+      // Once a person is chosen, the field is right: the error goes.
+      await user.selectOptions(screen.getByLabelText('Passar para'), LUANA.name)
+      expect(
+        screen.queryByText('Escolha a assistente.')
+      ).not.toBeInTheDocument()
     })
 
     it('should mark a person who can no longer take the case on the field, and reload the team', async () => {
