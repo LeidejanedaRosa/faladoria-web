@@ -25,8 +25,9 @@ export const STATUS_CHANGE_CONTENT = {
   teamMessageHint: (standardText: string) =>
     `Fica para a equipe. O quadro público mostra: "${standardText}". Até 500 caracteres.`,
   teamMessageNoTarget: 'Fica para a equipe. Até 500 caracteres.',
-  internalNote: 'Nota interna (opcional)',
-  internalNoteHint: 'Só a equipe e o gestor leem. Até 2.000 caracteres.',
+  /** Not "nota interna": this one reaches the manager (a status note), the notes section's does not. */
+  internalNote: 'Observação para o gestor (opcional)',
+  internalNoteHint: 'A equipe e o gestor leem. Até 2.000 caracteres.',
   submit: 'Mudar a situação',
   submitting: 'Gravando…',
   confirmTitle: 'Marcar o caso como resolvido?',
@@ -44,7 +45,7 @@ export const STATUS_CHANGE_CONTENT = {
   notYours:
     'Só quem está com o caso muda a situação. Assuma o caso para poder mudar.',
   yourMessage: 'O que você escreveu (para copiar, se ainda servir)',
-  yourNote: 'A sua nota interna',
+  yourNote: 'A sua observação para o gestor',
   colleagueHasIt: 'Só quem está com o caso muda a situação.',
   /** What the board shows for a manager's change on a case in secrecy (docs/API.md, 7.3). */
   standardTexts: {
@@ -58,7 +59,7 @@ export const STATUS_CHANGE_CONTENT = {
       'Esta situação não vale mais para o caso. A tela foi atualizada: escolha de novo.',
     publicMessageRequired: 'Escreva a mensagem.',
     publicMessageTooLong: 'A mensagem passa de 500 caracteres.',
-    internalNoteTooLong: 'A nota passa de 2.000 caracteres.',
+    internalNoteTooLong: 'A observação passa de 2.000 caracteres.',
     INVALID_COMPLAINT_TRANSITION:
       'Outra pessoa já mudou a situação deste caso. A tela mostra como ele está agora.',
     COMPLAINT_CHANGED:
