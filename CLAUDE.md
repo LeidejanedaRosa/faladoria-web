@@ -148,8 +148,10 @@ Add a `hooks/` subdirectory only when the feature has more than one custom hook.
 
 ### Language
 
-- **Portuguese**: Only for user-facing text (UI labels, messages, content)
-- **English**: Everything else (code, variables, functions, comments, commits, documentation)
+- **Portuguese**: User-facing text (UI labels, messages, content), everything under `docs/`, and
+  PR descriptions
+- **English**: Everything else — code, variables, functions, comments, commit messages, PR titles,
+  `README.md` and this file
 
 ### Code Conventions
 
@@ -164,17 +166,10 @@ Add a `hooks/` subdirectory only when the feature has more than one custom hook.
 
 ### Always follow:
 
-- **Clean Code**: Readable, maintainable code
-- **Semantic HTML**: Appropriate use of HTML elements for meaning and structure
-- **SOLID**: Object-oriented design principles
-  - Single Responsibility Principle
-  - Open/Closed Principle
-  - Liskov Substitution Principle
-  - Interface Segregation Principle
-  - Dependency Inversion Principle
-- **Code Smells**: Identify and avoid anti-patterns and design problems
-- **SEO**: Search engine optimization
-- **Accessibility**: WCAG compliance and a11y best practices
+- **Clean Code** and **SOLID**. In this codebase SOLID mostly means: one responsibility per
+  component and hook, server state in TanStack Query hooks (not in components), and a feature
+  reaching another only through its `index.ts`.
+- **Semantic HTML, accessibility (WCAG 2.2) and SEO** on every page and component.
 
 ## Testing Strategy
 
@@ -186,7 +181,6 @@ Add a `hooks/` subdirectory only when the feature has more than one custom hook.
 - Location: `__tests__/` folder alongside components
 - File naming: `ComponentName.test.tsx` or `utilityName.test.ts`
 - Use `@testing-library/react` for component rendering
-- Test behavior, not implementation details
 - Mock external dependencies (APIs, services), never internal logic
 
 #### When to write unit tests
@@ -247,50 +241,36 @@ test.describe('ComponentName', () => {
 3. **Image Performance**: `width`/`height`, `loading`, `fetchPriority`
 4. **Responsive Layout**: Viewport-specific layout assertions using `boundingBox()`
 
+## Git Hooks
+
+| Hook         | What runs                                                                                                              |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `pre-commit` | lint-staged (ESLint and Prettier on staged files) + secret scan (`gitleaks git --staged`, gitleaks 8.20+) + type-check |
+| `commit-msg` | commitlint (Conventional Commits)                                                                                      |
+| `pre-push`   | Unit test suite (`vitest run`), skipped when the push only deletes branches                                            |
+
+The PR title is validated by commitlint in CI (`.github/workflows/pr-title.yml`): it becomes the
+merge commit message on `main`.
+
+Hooks must never be skipped (`--no-verify`). If a hook fails, fix the root cause.
+
+Every PR uses the template in [`.github/pull_request_template.md`](.github/pull_request_template.md)
+automatically. Fill in every section — mark `N/A` on a section that doesn't apply, never delete it.
+
 ## Commit Guidelines
 
-1. **Separate files by responsibility**: Each commit should contain related and cohesive changes
-2. **Use semantic commits**: Follow Conventional Commits pattern
-   - `feat:` New feature
-   - `fix:` Bug fix
-   - `refactor:` Code refactoring
-   - `style:` Formatting, spacing (no logic changes)
-   - `test:` Adding or modifying tests
-   - `docs:` Documentation
-   - `chore:` Maintenance tasks
-   - `perf:` Performance improvements
-3. **Short messages in English**: Concise, clear messages in imperative mood
+- Conventional Commits (commitlint checks the type), one responsibility per commit, short messages
+  in English, imperative mood.
 
 ## Documentation Maintenance
 
-Every decision and every resolved error must be documented **before committing** the related code. This keeps context alive across conversations and avoids re-deriving the same reasoning later.
+Every decision and every resolved error must be documented **before committing** the related code.
+If the fix or decision is commit-worthy, the documentation is commit-worthy.
 
-### When to update `docs/DECISIONS.md`
-
-Document any tooling, configuration, or architecture decision where the **why** is not obvious from the code itself:
-
-- Choosing one tool, library, or approach over alternatives
-- Changing a configuration file (tsconfig, ESLint, Vite, Husky, etc.)
-- Defining a project-wide convention or structural rule
-- Upgrading a major dependency with behavioral changes
-
-Format: date, context, decision, alternatives rejected, rationale.
-
-### When to update `docs/TROUBLESHOOTING.md`
-
-Document any error or conflict that required investigation to solve:
-
-- TypeScript compiler errors that required non-obvious fixes
-- Test failures caused by jsdom limitations or environment differences
-- Dependency conflicts or version incompatibilities
-- Build or tooling errors with a non-obvious root cause
-- Any bug where the symptom masked the real cause
-
-Format: symptom, root cause, solution. Cross-link to DECISIONS.md if the fix also drove an architectural decision.
-
-### Rule
-
-If the fix or decision is commit-worthy, the documentation is commit-worthy. They go together.
+| File                      | When                                                                                                                                                                                                 | Format                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `docs/DECISIONS.md`       | A tooling, configuration or architecture choice whose **why** is not obvious from the code (library over alternatives, config files, project-wide conventions, major upgrades with behavior changes) | date, context, decision, alternatives rejected, rationale                         |
+| `docs/TROUBLESHOOTING.md` | An error that needed investigation (non-obvious TypeScript errors, jsdom limits, dependency conflicts, tooling errors), especially when the symptom masked the real cause                            | symptom, root cause, solution; cross-link DECISIONS when the fix drove a decision |
 
 ## Assistance Approach
 
@@ -316,108 +296,16 @@ When working on UI components, pages, or layout decisions:
 
 #### Design Principles (always apply):
 
-- Mobile-first approach
-- Accessibility: contrast, focus indicators, keyboard navigation, screen readers (WCAG 2.2)
-- SEO and semantic HTML
 - Perceived performance (skeleton screens, optimistic UI)
 - Clear CTAs and user journey clarity
 - Visual hierarchy and whitespace usage
-- Touch targets minimum 48px, font size minimum 16px on mobile
-
-### In all responses, provide:
-
-1. **Clear and direct answer** to the request
-2. **Step-by-step explanation** of how the solution was reached
-3. **Alternative perspectives or solutions** not previously considered
-4. **Practical summary or action plan** for immediate application
-5. **Reliable sources** only when:
-   - Introducing new architectural concepts or patterns
-   - Making claims about performance, security, or best practices
-   - Presenting specific technologies, libraries, or APIs
-   - External validation adds real value to the context
+- Touch targets minimum 48px and font size minimum 16px on mobile (project rule, stricter than
+  the usual 44px)
 
 ## Landing Page Checklist
 
-Reference checklist for auditing and building landing page sections. Use this as a quality gate when creating or reviewing landing page components.
-
-> Sources: [Flow Ninja (2025)](https://www.flow.ninja/blog/landing-page-checklist), [Prismic (2026)](https://prismic.io/blog/landing-page-optimization-best-practices), [Leadfeeder (2026)](https://www.leadfeeder.com/blog/landing-pages-convert/)
-
-### Page Structure
-
-| Section        | Required Elements                                                                            |
-| -------------- | -------------------------------------------------------------------------------------------- |
-| Hero           | Compelling headline (5-8 words), benefit-oriented subheading, high-quality visual, clear CTA |
-| Problem        | Target audience pain points, problem description, emotional connection                       |
-| Solution       | Product/service introduction, key benefits, unique selling propositions (USPs)               |
-| Social Proof   | Testimonials, reviews, brand logos, data & statistics                                        |
-| Pre-footer CTA | Strong visible CTA button, benefit-oriented copy, sense of urgency                           |
-| FAQ            | Common questions, concise answers, organized format (accordion)                              |
-| Footer         | Contact info, copyright, legal links, social media links                                     |
-
-### Copy & Content
-
-- Clear value proposition in headline (5-8 words max)
-- Benefits over features
-- Action-oriented language with strong verbs
-- Concise and skimmable (use headings H1-H3, bullet points)
-- Eliminate fluff and jargon
-- Ad copy must match landing page copy (message match)
-- AIDA framework: Attention, Interest, Desire, Action
-
-### CTA Optimization
-
-- Strong action verbs with benefit-oriented framing
-- Visually distinct (high-contrast colors)
-- Above the fold placement
-- Multiple CTAs allowed (same destination)
-- Mobile-friendly sizing (min 48px touch target)
-- Optional: urgency tactics, scarcity, guarantees, social proof near CTA
-
-### UX & Usability
-
-- Cohesive visual style with clear visual hierarchy
-- Effective use of whitespace
-- Limited navigation options (focus on primary goal)
-- Minimize form fields (labels above fields, inline validation)
-- Mobile-responsive design
-- Error handling with helpful messages
-- F-pattern or Z-pattern layout
-- Max 3 main colors in palette
-
-### Accessibility (WCAG 2.2)
-
-- Focus indicators on all interactive elements
-- Logical tab order
-- Skip links
-- Semantic HTML
-- Alt text for all images
-- ARIA attributes where needed
-- Color contrast per WCAG guidelines
-- Minimum readable font size (16px mobile)
-- User font adjustment support
-
-### Technical SEO
-
-- Page load under 3 seconds (ideal: under 2 seconds)
-- Core Web Vitals: LCP < 2.5s, CLS < 0.1, INP < 200ms
-- Images optimized (WebP, lazy loading, width/height attributes)
-- Minified CSS/JS
-- Clear and descriptive URLs
-- Title tag under 60 characters with keywords
-- Meta description ~160 characters with keywords
-- Structured data (JSON-LD) for rich snippets
-- Sitemap and robots.txt configured
-- Internal linking with contextual anchor text
-
-### Common Mistakes to Avoid
-
-- Extensive navigation menus on landing pages
-- Unnecessary outbound links (leaking traffic)
-- Text walls without visual breaks
-- Information overload
-- Missing section transitions
-- CTAs without clear benefit
-- Ignoring mobile experience
+When building or reviewing a landing page section, use
+[`docs/LANDING-CHECKLIST.md`](docs/LANDING-CHECKLIST.md) as the quality gate.
 
 ## Goal
 
