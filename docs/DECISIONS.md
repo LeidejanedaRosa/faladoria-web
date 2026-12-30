@@ -6,6 +6,46 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-30 — Nota interna e liberar o nome: na aba Tratar, só para a equipe
+
+**Contexto**: quarta fatia da aba Tratar. Uma rota de nota e duas de identidade (`docs/API.md`
+do backend): `POST /api/complaints/notes` (`text` até 2.000; admin e assistente, em qualquer
+situação, sem regra de responsável), `share-identity` (`consentConfirmed: true` obrigatório) e
+`revoke-identity-sharing`. Só o nome é liberado, nunca o telefone. A linha do tempo já trazia dois
+tipos de nota: `internalNote` (só a equipe lê) e `statusNote` (a observação de uma mudança de
+situação, que **o gestor também lê**).
+
+**Decisão** (as três escolhas de produto são da Leidejane):
+
+- **As notas moram na aba Tratar**, abaixo da situação, com a mais nova em cima. Escrever e ler
+  ficam juntos, perto de onde a equipe age no caso.
+- **A nota que veio com uma mudança de situação aparece na lista com "o gestor também lê"**, em
+  âmbar. Sem isso, a equipe leria as duas como iguais e poderia achar que o gestor não viu uma
+  observação que ele viu.
+- **O campo do formulário de situação mudou de nome**: "Nota interna (opcional)" virou "Observação
+  para o gestor (opcional)". Com uma seção chamada "Notas internas" logo abaixo (que o gestor não
+  lê), o nome antigo dizia o contrário do que acontece com o texto.
+- **Liberar o nome: uma caixa de consentimento e o botão**, sem diálogo. A caixa é a confirmação,
+  e é o que a API exige. O botão não fica desabilitado: sem a caixa marcada, ele mostra o erro na
+  caixa e leva o foco até ela.
+- **Desfazer não pede confirmação**: volta ao sigilo, que é o lado seguro.
+- **O foco vai para a frase do estado** ("O gestor vê o nome…" / "A pessoa pediu sigilo…") quando
+  o botão apertado dá lugar ao outro. Também num `409 IDENTITY_SHARING_CONFLICT`: a tela mostra o
+  estado de agora, e o aviso explica que outra pessoa mudou.
+- **A seção do nome só aparece quando a pessoa pediu sigilo** (`isAnonymous`). Sem sigilo, o gestor
+  já vê o nome, e não há o que liberar.
+- **O texto digitado durante o salvamento fica** (`isSameDraft`), como no formulário de situação.
+
+**Alternativas rejeitadas**:
+
+- **Notas numa aba própria**: mais uma aba para a equipe abrir, longe da ação que motivou a nota.
+- **Diálogo para confirmar a liberação**: repetiria a caixa de consentimento, um passo a mais sem
+  proteger mais.
+- **Botão desabilitado até marcar a caixa**: quem usa leitor de tela encontra um botão que não faz
+  nada e não diz por quê.
+
+---
+
 ## 2026-12-30 — Mudar a situação: um formulário com opções, "Resolvida" pede confirmação
 
 **Contexto**: terceira fatia da aba Tratar. Três rotas com o mesmo corpo (`docs/API.md` do
