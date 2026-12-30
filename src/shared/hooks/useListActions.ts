@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 
+import { isApiError } from '@shared/lib/api'
 import type { UseMutationResult } from '@tanstack/react-query'
 
 /** A mutation that takes the id of the item. */
@@ -10,6 +11,8 @@ interface ListActionsOptions<T, TRemoved, TReactivated> {
   reactivate: ByIdMutation<TReactivated>
   removedMessage: (item: T) => string
   reactivatedMessage: (item: T) => string
+  /** The refusals that refetch the list: the row that opened the dialog may be gone after them. */
+  staleCodes: readonly string[]
 }
 
 /**
@@ -26,6 +29,7 @@ export const useListActions = <
   reactivate,
   removedMessage,
   reactivatedMessage,
+  staleCodes,
 }: ListActionsOptions<T, TRemoved, TReactivated>) => {
   const [announcement, setAnnouncement] = useState('')
   const [removalTarget, setRemovalTarget] = useState<T | null>(null)
@@ -46,6 +50,12 @@ export const useListActions = <
         setAnnouncement(removedMessage(item))
         setReturnToHeading(true)
         setRemovalTarget(null)
+      },
+      onError: error => {
+        // The reload can take the row (and its "Remover") away while the dialog shows the reason.
+        if (isApiError(error) && staleCodes.includes(error.code)) {
+          setReturnToHeading(true)
+        }
       },
     })
   }
