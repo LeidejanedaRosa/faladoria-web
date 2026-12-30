@@ -77,7 +77,9 @@ export interface ComplaintDetail extends ComplaintSummary {
   curatedData?: Place & {
     title: string
     description: string
+    categoryId?: string
     category?: string
+    occurrencePlaceId?: string
     occurrencePlace?: string
   }
   /** Oldest first. */
@@ -164,4 +166,40 @@ export const openAttachment = (complaintId: string, attachmentId: string) =>
   apiRequest<AttachmentLink>('/api/complaints/attachments/access', {
     method: 'POST',
     body: { complaintId, attachmentId },
+  })
+
+/** A city the Faladoria serves, from the public route every role reads (docs/API.md, 5). */
+export interface ServedCity {
+  city: string
+  state: string
+}
+
+export const fetchServedCities = (signal?: AbortSignal) =>
+  apiRequest<{ serviceAreas: ServedCity[] }>('/api/public/service-areas', {
+    signal,
+  }).then(({ serviceAreas }) => serviceAreas)
+
+/** What moderation writes for the public board and the managers (docs/API.md, 7.1). */
+export interface CuratedData extends ServedCity {
+  title: string
+  description: string
+  categoryId: string
+  occurrencePlaceId: string
+}
+
+/** Publishes an open case: `open` → `inReview`. */
+export const approveComplaint = (
+  complaintId: string,
+  curatedData: CuratedData
+) =>
+  apiRequest<void>('/api/complaints/approve', {
+    method: 'POST',
+    body: { complaintId, curatedData },
+  })
+
+/** Turns an open case down: `open` → `rejected`. The reason stays with the team. */
+export const rejectComplaint = (complaintId: string, reason: string) =>
+  apiRequest<void>('/api/complaints/reject', {
+    method: 'POST',
+    body: { complaintId, reason },
   })

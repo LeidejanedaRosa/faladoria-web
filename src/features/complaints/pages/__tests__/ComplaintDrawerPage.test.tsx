@@ -160,6 +160,32 @@ describe('ComplaintDrawerPage', () => {
       ).toBeInTheDocument()
       expect(screen.queryByText(/Não cite o nome/)).not.toBeInTheDocument()
     })
+
+    it('offers "Tratar" on a case nobody handled yet, and still opens on the summary', async () => {
+      open(
+        buildComplaintDetail({
+          status: 'open',
+          curatedData: undefined,
+          isUnread: false,
+        })
+      )
+
+      await drawer('Reclamação de Maria Aparecida')
+      expect(screen.getByRole('tab', { name: 'Tratar' })).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: 'Resumo' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+    })
+
+    it('has no "Tratar" once the case is published: moderation is over', async () => {
+      open(buildComplaintDetail({ status: 'inReview' }))
+
+      await drawer('Falta de pediatra na UBS')
+      expect(
+        screen.queryByRole('tab', { name: 'Tratar' })
+      ).not.toBeInTheDocument()
+    })
   })
 
   describe('for the manager', () => {

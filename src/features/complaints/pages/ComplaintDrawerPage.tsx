@@ -9,10 +9,12 @@ import { isApiError } from '@shared/lib/api'
 import { useOutletContext, useParams } from 'react-router-dom'
 
 import { ComplaintConversation } from '../components/ComplaintConversation'
+import { ComplaintModeration } from '../components/ComplaintModeration'
 import { ComplaintStatusBadge } from '../components/ComplaintStatusBadge'
 import { ManagerSummary } from '../components/ManagerSummary'
 import { TeamSummary } from '../components/TeamSummary'
 import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
+import { MODERATION_CONTENT } from '../data/moderationContent'
 import { useComplaint } from '../hooks/useComplaint'
 import { useMarkAsRead } from '../hooks/useMarkAsRead'
 import type {
@@ -53,14 +55,26 @@ const ManagerCase = ({ complaint }: { complaint: ComplaintDetail }) => {
 
 const TeamTabs = ({
   complaint,
-  viewerId,
+  viewer,
 }: {
   complaint: ComplaintDetail
-  viewerId: string
+  viewer: ComplaintViewer
 }) => {
   const [shown, setShown] = useState(
     complaint.isUnread ? 'conversation' : 'summary'
   )
+  // Decided once: the tab stays after publishing or rejecting, to say where the case went.
+  const [isModerating] = useState(complaint.status === 'open')
+  const moderation = {
+    id: 'moderation',
+    label: MODERATION_CONTENT.tab,
+    content: (
+      <ComplaintModeration
+        complaint={complaint}
+        isAdmin={viewer.role === 'admin'}
+      />
+    ),
+  }
   return (
     <Tabs
       label={content.tabsLabel}
@@ -70,7 +84,7 @@ const TeamTabs = ({
         {
           id: 'summary',
           label: content.summaryTab,
-          content: <TeamSummary complaint={complaint} viewerId={viewerId} />,
+          content: <TeamSummary complaint={complaint} viewerId={viewer.id} />,
         },
         {
           id: 'conversation',
@@ -83,6 +97,7 @@ const TeamTabs = ({
             />
           ),
         },
+        ...(isModerating ? [moderation] : []),
       ]}
     />
   )
@@ -153,11 +168,7 @@ export const ComplaintDrawerPage = () => {
         {user.role === 'manager' ? (
           <ManagerCase key={complaint.id} complaint={complaint} />
         ) : (
-          <TeamTabs
-            key={complaint.id}
-            complaint={complaint}
-            viewerId={user.id}
-          />
+          <TeamTabs key={complaint.id} complaint={complaint} viewer={user} />
         )}
       </div>
     </Drawer>

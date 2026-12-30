@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react'
+
 interface FieldMessagesProps {
   hintId?: string
-  hint?: string
+  hint?: ReactNode
   errorId?: string
   error?: string
 }

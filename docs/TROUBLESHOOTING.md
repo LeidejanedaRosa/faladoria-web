@@ -4,6 +4,53 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## O select mostra vazio, mas o formulário ainda guarda a opção que sumiu
+
+**Data**: 2026-12-30
+
+**Sintoma**: na Moderação, trocar a cidade deixava o select do Local vazio na tela. O teste que
+olhava só a tela passava mesmo sem o código que limpa o local; a prova reversa mostrou que ele não
+provava nada.
+
+**Causa raiz**: quando as opções de um `<select>` nativo mudam e a escolhida some, o navegador passa
+a mostrar a primeira opção, mas sem evento `change`. O react-hook-form não fica sabendo e continua
+com o id do local da cidade anterior. O envio levaria um local de Varginha com a cidade Alfenas, e
+a API responderia `400 INVALID_OCCURRENCE_PLACE`.
+
+**Solução**: o `onChange` da cidade limpa o local (`setValue('occurrencePlaceId', '')`). O teste
+passou a olhar o que é **enviado**: depois de trocar a cidade, "Publicar" pede o local e não chama
+a API.
+
+**O mesmo vale para uma lista que recarrega** (achado do CodeRabbit no #140): a cidade, a
+classificação ou o local podem sumir da lista quando ela é buscada de novo (por exemplo, ao voltar
+para a janela). No envio, `vanishedChoices` confere as três escolhas contra as listas atuais e pede
+de novo a que sumiu, sem chamar a API. Antes, uma cidade que sumiu fazia "Publicar" não fazer nada.
+
+**Pegadinha no teste**: o react-hook-form sincroniza o valor no `blur`. Se o foco está num desses
+selects quando a opção some, o clique em "Publicar" tira o foco dele e o valor vazio chega ao
+formulário: o teste passa até sem a correção. Para reproduzir o defeito, o foco tem que estar em
+outro campo durante a recarga.
+
+---
+
+## O callback do `mutate()` não roda se o formulário sumiu antes
+
+**Data**: 2026-12-30
+
+**Sintoma**: depois de recusar um caso, a aba Tratar dizia "Este caso já foi tratado por outra
+pessoa", embora a recusa tivesse sido da própria pessoa (achado do CodeRabbit no #140).
+
+**Causa raiz**: depois do `204`, a mutação espera recarregar tudo sob `['complaints']`. O caso volta
+primeiro, já `rejected`, e a aba troca o formulário pela mensagem de "já tratado". O formulário
+desmonta, e no TanStack Query v5 os callbacks passados ao `mutate()` só rodam se o componente que o
+chamou ainda estiver montado. O `onSuccess` que gravaria "Caso recusado" nunca rodou.
+
+**Solução**: o `useModeration` mora no `ComplaintModeration`, que não desmonta, e o resultado vem do
+estado da mutação (`isSuccess`), não do callback. Enquanto a ação está em andamento, a aba não
+troca para "já tratado". O teste reproduz a ordem real: o caso recarrega e a contagem demora.
+
+---
+
 ## Uma ref para dois elementos de tipos diferentes não compila
 
 **Data**: 2026-12-30
