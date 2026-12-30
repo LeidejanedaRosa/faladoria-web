@@ -178,8 +178,15 @@ describe('ComplaintDrawerPage', () => {
       )
     })
 
-    it('has no "Tratar" once the case is published: moderation is over', async () => {
+    it('keeps "Tratar" while the case is in progress: someone has to hold it', async () => {
       open(buildComplaintDetail({ status: 'inReview' }))
+
+      await drawer('Falta de pediatra na UBS')
+      expect(screen.getByRole('tab', { name: 'Tratar' })).toBeInTheDocument()
+    })
+
+    it('has no "Tratar" on a closed case', async () => {
+      open(buildComplaintDetail({ status: 'resolved' }))
 
       await drawer('Falta de pediatra na UBS')
       expect(

@@ -203,3 +203,17 @@ export const rejectComplaint = (complaintId: string, reason: string) =>
     method: 'POST',
     body: { complaintId, reason },
   })
+
+/** The person calling takes a case nobody has (docs/API.md, 7.2). */
+export const claimComplaint = (complaintId: string) =>
+  apiRequest<void>('/api/complaints/claim', {
+    method: 'POST',
+    body: { complaintId },
+  })
+
+/** The admin hands the case to an assistant who serves its city; she gets a notification. */
+export const reassignComplaint = (complaintId: string, assigneeId: string) =>
+  apiRequest<void>('/api/complaints/reassign', {
+    method: 'POST',
+    body: { complaintId, assigneeId },
+  })
