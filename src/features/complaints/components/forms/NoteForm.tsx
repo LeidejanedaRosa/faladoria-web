@@ -32,7 +32,6 @@ export const NoteForm = ({ complaintId }: { complaintId: string }) => {
 
   const submit = handleSubmit(({ text }) => {
     const sent = getValues()
-    setSaved('')
     mutation.mutate(text, {
       onSuccess: () => {
         setSaved(content.saved)
@@ -44,7 +43,10 @@ export const NoteForm = ({ complaintId }: { complaintId: string }) => {
   return (
     <form
       noValidate
-      onSubmit={event => void submit(event)}
+      onSubmit={event => {
+        setSaved('')
+        void submit(event)
+      }}
       className='flex flex-col gap-3'
     >
       <TextAreaField

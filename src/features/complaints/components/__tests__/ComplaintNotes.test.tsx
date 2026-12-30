@@ -182,6 +182,19 @@ describe('ComplaintNotes', () => {
       expect(calledPaths(fetchMock)).not.toContain(NOTES)
     })
 
+    it('should drop the last "saved" once the next note is refused', async () => {
+      const user = userEvent.setup()
+      setUp()
+
+      await user.type(await noteField(), 'Liguei às 14h.')
+      await user.click(screen.getByRole('button', { name: 'Salvar nota' }))
+      await screen.findByText('Nota salva.')
+      await user.click(screen.getByRole('button', { name: 'Salvar nota' }))
+
+      expect(await screen.findByText('Escreva a nota.')).toBeInTheDocument()
+      expect(screen.queryByText('Nota salva.')).not.toBeInTheDocument()
+    })
+
     it('should refuse a note over the 2,000 characters the API takes', async () => {
       const user = userEvent.setup()
       const { fetchMock } = setUp()
