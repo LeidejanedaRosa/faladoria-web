@@ -33,7 +33,6 @@ const useCurrentText = ({ complaint, viewer }: ComplaintAssigneeProps) => {
 
 const ClaimButton = ({ claim }: { claim: Assignment['claim'] }) => (
   <div className='flex flex-col items-start gap-2'>
-    <FormAlert message={assignmentErrorMessage(claim.error)} />
     <Button
       variant='secondary'
       isLoading={claim.isPending}
@@ -55,12 +54,12 @@ export const ComplaintAssignee = (props: ComplaintAssigneeProps) => {
   const city = caseCityOf(complaint)
   const isAdmin = viewer.role === 'admin'
   const canClaim = !complaint.assignedTo
-  const isClaimed = claim.isSuccess && !canClaim
+  const lostButton = (claim.isSuccess || claim.isError) && !canClaim
 
-  // The button is gone once the case is with the person: the focus goes to who has it now.
+  // Taken by the person or by a colleague first, the button is gone: the focus goes to who has it now.
   useEffect(() => {
-    if (isClaimed) currentRef.current?.focus()
-  }, [isClaimed])
+    if (lostButton) currentRef.current?.focus()
+  }, [lostButton])
 
   return (
     <section aria-labelledby='assignee-heading' className='flex flex-col gap-3'>
@@ -77,6 +76,7 @@ export const ComplaintAssignee = (props: ComplaintAssigneeProps) => {
       >
         {current}
       </p>
+      <FormAlert message={assignmentErrorMessage(claim.error)} />
       {canClaim && <ClaimButton claim={claim} />}
       {!canClaim && !isAdmin && complaint.assignedTo !== viewer.id && (
         <p className='text-sm text-slate-600'>{content.askAdmin}</p>

@@ -141,9 +141,13 @@ describe('ComplaintAssignee', () => {
         await screen.findByRole('button', { name: 'Assumir caso' })
       )
 
+      // The pressed button is gone: the focus lands on who has the case, and the reason stays.
       expect(
         await screen.findByText('O caso está com Luana Prado.')
-      ).toBeInTheDocument()
+      ).toHaveFocus()
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /Outra pessoa assumiu este caso antes/
+      )
       expect(
         screen.queryByRole('button', { name: 'Assumir caso' })
       ).not.toBeInTheDocument()
