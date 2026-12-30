@@ -316,6 +316,32 @@ describe('ComplaintAssignee', () => {
       ).not.toBeInTheDocument()
     })
 
+    it('should drop a choice that another admin took off the list, so it does not come back by itself', async () => {
+      const user = userEvent.setup()
+      const { state } = setUp({ viewer: ADMIN })
+      const reload = async (holder: typeof ANA, text: string) => {
+        Object.assign(state.complaint, {
+          assignedTo: holder.id,
+          assignedToName: holder.name,
+        })
+        act(() => {
+          focusManager.setFocused(false)
+          focusManager.setFocused(true)
+        })
+        expect(await screen.findByText(text)).toBeInTheDocument()
+      }
+
+      const field = await screen.findByLabelText('Passar para')
+      await within(field).findByRole('option', { name: LUANA.name })
+      await user.selectOptions(field, LUANA.name)
+
+      await reload(LUANA, 'O caso está com Luana Prado.')
+      await reload(ANA, 'O caso está com Ana Souza.')
+
+      await within(field).findByRole('option', { name: LUANA.name })
+      expect(field).toHaveValue('')
+    })
+
     it('should point to the team when nobody serves the city, in a new tab', async () => {
       setUp({ viewer: ADMIN, users: [JOAO, CARLA] })
 

@@ -29,6 +29,12 @@ export const useReassignForm = ({
   const selectRef = useRef<HTMLSelectElement>(null)
   const options = people.data?.filter(person => person.id !== currentId)
 
+  // The chosen person left the list (another admin gave them the case): the field shows nothing,
+  // so it keeps nothing, or the choice would come back by itself when they return.
+  if (chosen && options && !options.some(option => option.id === chosen)) {
+    setChosen('')
+  }
+
   const choose = (id: string) => {
     setChosen(id)
     setFieldError('')
