@@ -38,7 +38,8 @@ const PublishSection = (
   if (cities.isPending) {
     return <p className='text-base text-slate-600'>{content.loadingCities}</p>
   }
-  if (cities.isError) {
+  // Only a first load that failed: a failed reload keeps its list, and the form with what was typed.
+  if (!cities.data) {
     return (
       <LoadError
         message={content.citiesError}

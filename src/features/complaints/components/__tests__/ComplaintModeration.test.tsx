@@ -235,6 +235,36 @@ describe('ComplaintModeration', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
+    it('should keep what was typed when the served cities fail to reload', async () => {
+      const user = userEvent.setup()
+      let citiesAnswered = 0
+      setUp({
+        '/api/public/service-areas': () =>
+          citiesAnswered++ === 0
+            ? jsonResponse({ serviceAreas: SERVED })
+            : apiErrorResponse(500),
+        [APPROVE]: () => apiErrorResponse(400, 'CURATED_CITY_NOT_SERVED'),
+      })
+      show()
+
+      await fillTexts(user)
+      await choose(user, 'Classificação', MEDICINE.name)
+      await choose(user, 'Local', 'UBS Vila Pinto · UBS')
+      await user.click(screen.getByRole('button', { name: 'Publicar caso' }))
+
+      expect(
+        await screen.findByText(/Esta cidade deixou de ser atendida/)
+      ).toBeInTheDocument()
+      await waitFor(() => expect(citiesAnswered).toBe(2))
+      await new Promise(resolve => setTimeout(resolve, 50))
+      expect(screen.getByLabelText('Título')).toHaveValue(
+        '  Falta de pediatra  '
+      )
+      expect(screen.getByLabelText('Relato')).toHaveValue(
+        'A UBS está sem pediatra.'
+      )
+    })
+
     it('should say so above the form when someone else handled the case first', async () => {
       const user = userEvent.setup()
       setUp({
