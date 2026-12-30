@@ -34,4 +34,29 @@ describe('SelectField', () => {
       screen.getByRole('combobox', { name: 'Estado' })
     ).not.toHaveAttribute('aria-invalid')
   })
+
+  it('reads a hint with a link in it, and is not described without one', () => {
+    const { rerender } = render(
+      <SelectField
+        label='Local'
+        hint={
+          <>
+            Nenhum local. <a href='/dashboard/locais'>Cadastrar</a>
+          </>
+        }
+      >
+        <option value=''>Escolha</option>
+      </SelectField>
+    )
+
+    const select = screen.getByRole('combobox', { name: 'Local' })
+    expect(select).toHaveAccessibleDescription('Nenhum local. Cadastrar')
+
+    rerender(
+      <SelectField label='Local' hint={undefined}>
+        <option value=''>Escolha</option>
+      </SelectField>
+    )
+    expect(select).not.toHaveAttribute('aria-describedby')
+  })
 })
