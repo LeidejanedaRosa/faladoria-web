@@ -6,6 +6,42 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-30 — As três listas de Configurações: hooks em comum e o que a resposta não apaga
+
+**Contexto**: Cidades, Classificações e Locais repetiam linha a linha o embrulho das mutações e o
+hook de remover/reativar. O CodeRabbit achou, no #138, defeitos que estavam nas três cópias: o
+rascunho digitado durante o envio era apagado, e o foco caía no `<body>` em dois casos (lista vazia
+depois de "Tentar de novo"; "Cancelar" depois de uma remoção recusada porque outra pessoa já tinha
+removido).
+
+**Decisão**:
+
+- **`useListMutation` e `useListActions` em `shared/hooks`.** Cada feature passa a chave da lista,
+  os códigos que a deixam velha e os textos do anúncio. Os `use*Actions` e `use*Mutations` das
+  features viraram embrulhos de poucas linhas, e as páginas não mudaram. A linha e os formulários
+  ficam em cada feature, porque os campos mudam; os formulários foram para `components/forms/`,
+  como pede a tabela do CLAUDE.md.
+- **A resposta não apaga o que foi digitado depois do envio** (`isSameDraft`). O formulário guarda
+  o que enviou; na resposta, só limpa (adicionar) ou fecha (editar) se os campos ainda forem os
+  mesmos. Se mudaram, fica o que a pessoa digitou, e a página só anuncia o salvamento.
+- **O foco tem para onde ir em toda saída**: a lista vazia (`EmptyList`) recebe o foco do "Tentar
+  de novo" como a lista com linhas; uma remoção recusada com código de lista velha devolve o foco
+  ao título da lista, porque a recarga pode levar embora a linha que abriu o diálogo.
+
+**Alternativas rejeitadas**:
+
+- **Bloquear os campos durante o envio** (`<fieldset disabled>`): quem envia com Enter está com o
+  foco no campo, e um campo desabilitado perde o foco para o `<body>`. Trocaria perda de rascunho
+  por perda de foco.
+- **Dar foco ao título quando o diálogo fecha e quem o abriu sumiu**, no `useModalDialog`: cobriria
+  qualquer diálogo, mas passa a exigir a ref de reserva em cada uso. O caso real é só o da lista
+  velha, que o hook das listas já conhece.
+- **Reativações ao mesmo tempo, com erro por linha** (achado do CodeRabbit recusado): precisa de dois
+  cliques em linhas diferentes numa fração de segundo, e o resultado é seguro: a que falhou continua
+  em "Removidas", com o botão "Reativar".
+
+---
+
 ## 2026-12-29 — Locais de atendimento: a cidade primeiro, no endereço
 
 **Contexto**: a segunda lista de Configurações (F272). Um local pertence a uma cidade atendida, o
