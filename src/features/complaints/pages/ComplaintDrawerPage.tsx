@@ -48,10 +48,43 @@ const Skeleton = () => (
   </output>
 )
 
+/** Whether the case can still be worked on: decided once, so the tab stays after it is done,
+ * to say what happened. */
+const useHasTreatment = (complaint: ComplaintDetail) =>
+  useState(ONGOING_STATUSES.includes(complaint.status))[0]
+
+const treatmentTab = (complaint: ComplaintDetail, viewer: ComplaintViewer) => ({
+  id: 'treatment',
+  label: MODERATION_CONTENT.tab,
+  content: <ComplaintTreatment complaint={complaint} viewer={viewer} />,
+})
+
 /** The manager has no Conversa: the news (a new status, a note) is all in the summary. */
-const ManagerCase = ({ complaint }: { complaint: ComplaintDetail }) => {
-  useMarkAsRead(complaint, true)
-  return <ManagerSummary complaint={complaint} />
+const ManagerCase = ({
+  complaint,
+  viewer,
+}: {
+  complaint: ComplaintDetail
+  viewer: ComplaintViewer
+}) => {
+  const [shown, setShown] = useState('summary')
+  // The news is in the summary: on Tratar it is hidden, and a reload must not mark it read unseen.
+  useMarkAsRead(complaint, shown === 'summary')
+  const hasTreatment = useHasTreatment(complaint)
+  return (
+    <Tabs
+      label={content.tabsLabel}
+      onSelect={setShown}
+      tabs={[
+        {
+          id: 'summary',
+          label: content.summaryTab,
+          content: <ManagerSummary complaint={complaint} />,
+        },
+        ...(hasTreatment ? [treatmentTab(complaint, viewer)] : []),
+      ]}
+    />
+  )
 }
 
 const TeamTabs = ({
@@ -64,13 +97,7 @@ const TeamTabs = ({
   const [shown, setShown] = useState(
     complaint.isUnread ? 'conversation' : 'summary'
   )
-  // Decided once: the tab stays after a rejection closes the case, to say where it went.
-  const [hasTreatment] = useState(ONGOING_STATUSES.includes(complaint.status))
-  const treatment = {
-    id: 'treatment',
-    label: MODERATION_CONTENT.tab,
-    content: <ComplaintTreatment complaint={complaint} viewer={viewer} />,
-  }
+  const hasTreatment = useHasTreatment(complaint)
   return (
     <Tabs
       label={content.tabsLabel}
@@ -93,7 +120,7 @@ const TeamTabs = ({
             />
           ),
         },
-        ...(hasTreatment ? [treatment] : []),
+        ...(hasTreatment ? [treatmentTab(complaint, viewer)] : []),
       ]}
     />
   )
@@ -162,7 +189,7 @@ export const ComplaintDrawerPage = () => {
       <div ref={targetRef} tabIndex={-1} className='focus:outline-none'>
         {/* key: another case starts afresh, so a draft never reaches the wrong person. */}
         {user.role === 'manager' ? (
-          <ManagerCase key={complaint.id} complaint={complaint} />
+          <ManagerCase key={complaint.id} complaint={complaint} viewer={user} />
         ) : (
           <TeamTabs key={complaint.id} complaint={complaint} viewer={user} />
         )}

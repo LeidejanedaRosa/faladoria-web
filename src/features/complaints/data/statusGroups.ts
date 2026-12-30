@@ -58,3 +58,30 @@ export const ONGOING_STATUSES: readonly ComplaintStatus[] = [
   'inProgress',
   'unresolved',
 ]
+
+/** Where a status change can take a case (docs/API.md, 7.3). */
+export type StatusTarget = Extract<
+  ComplaintStatus,
+  'inProgress' | 'unresolved' | 'resolved'
+>
+
+export const STATUS_TARGETS: readonly StatusTarget[] = [
+  'inProgress',
+  'unresolved',
+  'resolved',
+]
+
+/** The backend's table, copied to offer only what it accepts: the API still has the last word
+ * (409 INVALID_COMPLAINT_TRANSITION), so a drift here shows one choice too many, never a wrong
+ * status saved. */
+export const NEXT_STATUSES: Readonly<
+  Record<ComplaintStatus, readonly StatusTarget[]>
+> = {
+  open: [],
+  inReview: ['inProgress', 'unresolved'],
+  inProgress: ['unresolved', 'resolved'],
+  unresolved: ['inProgress', 'resolved'],
+  resolved: [],
+  rejected: [],
+  outOfServiceArea: [],
+}
