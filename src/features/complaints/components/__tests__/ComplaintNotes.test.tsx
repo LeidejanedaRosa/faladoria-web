@@ -227,6 +227,18 @@ describe('ComplaintNotes', () => {
       expect(await screen.findByRole('alert')).toBeInTheDocument()
       expect(await noteField()).toHaveValue('Liguei às 14h.')
     })
+
+    it('should drop the failure once the note is edited', async () => {
+      const user = userEvent.setup()
+      setUp({ routes: { [NOTES]: () => apiErrorResponse(500) } })
+
+      await user.type(await noteField(), 'Liguei às 14h.')
+      await user.click(screen.getByRole('button', { name: 'Salvar nota' }))
+      await screen.findByRole('alert')
+      await user.type(await noteField(), ' Volto amanhã.')
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
   })
 
   describe("the person's name for the manager", () => {

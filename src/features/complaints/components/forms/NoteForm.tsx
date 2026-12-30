@@ -53,7 +53,11 @@ export const NoteForm = ({ complaintId }: { complaintId: string }) => {
         error={errors.text?.message}
         aria-required
         rows={3}
-        {...register('text')}
+        {...register('text', {
+          onChange: () => {
+            if (!mutation.isPending) mutation.reset()
+          },
+        })}
       />
       <FormAlert message={noteErrorMessage(mutation.error)} />
       <Button
