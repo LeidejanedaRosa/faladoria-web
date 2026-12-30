@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from 'react'
+import type { ReactNode } from 'react'
 
 import { LoadError } from '@shared/components/ui'
 
@@ -7,6 +7,7 @@ import { MODERATION_CONTENT } from '../data/moderationContent'
 import { type Moderation, useModeration } from '../hooks/useModeration'
 import { useServedCities } from '../hooks/useServedCities'
 import type { ComplaintDetail } from '../services/complaintsApi'
+import { ActionOutcome } from './ActionOutcome'
 import { PublishForm } from './forms/PublishForm'
 import { RejectForm } from './forms/RejectForm'
 
@@ -15,21 +16,6 @@ const content = MODERATION_CONTENT
 interface ComplaintModerationProps {
   complaint: ComplaintDetail
   isAdmin: boolean
-}
-
-/** Where the case went: the button pressed is gone with the forms, so focus comes here. */
-const Outcome = ({ message }: { message: string }) => {
-  const ref = useRef<HTMLParagraphElement>(null)
-  useEffect(() => ref.current?.focus(), [])
-  return (
-    <p
-      ref={ref}
-      tabIndex={-1}
-      className='rounded-lg border border-green-200 bg-green-50 p-3 text-base text-green-900 focus:outline-none'
-    >
-      {message}
-    </p>
-  )
 }
 
 const PublishSection = (
@@ -86,12 +72,14 @@ export const ComplaintModeration = ({
   // away, and a result kept in them would be lost with them.
   const { publish, reject } = useModeration(complaint.id)
 
-  if (publish.isSuccess) return <Outcome message={content.publish.published} />
-  if (reject.isSuccess) return <Outcome message={content.reject.rejected} />
+  if (publish.isSuccess)
+    return <ActionOutcome message={content.publish.published} />
+  if (reject.isSuccess)
+    return <ActionOutcome message={content.reject.rejected} />
   const isActing = publish.isPending || reject.isPending
   if (complaint.status !== 'open' && !isActing) {
     return (
-      <Outcome
+      <ActionOutcome
         message={content.alreadyHandled(
           COMPLAINTS_CONTENT.statuses[complaint.status]
         )}
