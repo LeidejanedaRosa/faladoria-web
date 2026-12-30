@@ -207,6 +207,25 @@ describe('ComplaintDrawerPage', () => {
       expect(screen.queryByText('Telefone')).not.toBeInTheDocument()
     })
 
+    it('offers "Tratar" on a case still in progress, to move it on', async () => {
+      open(buildManagerComplaintDetail({ status: 'inProgress' }), 'manager')
+
+      await drawer('Falta de pediatra na UBS')
+      expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
+        'Resumo',
+        'Tratar',
+      ])
+    })
+
+    it('has no "Tratar" on a resolved case: there is nothing left to change', async () => {
+      open(buildManagerComplaintDetail({ status: 'resolved' }), 'manager')
+
+      await drawer('Falta de pediatra na UBS')
+      expect(
+        screen.queryByRole('tab', { name: 'Tratar' })
+      ).not.toBeInTheDocument()
+    })
+
     it('shows the name when the API sends it', async () => {
       open(
         buildManagerComplaintDetail({ contactName: 'Maria Aparecida' }),
