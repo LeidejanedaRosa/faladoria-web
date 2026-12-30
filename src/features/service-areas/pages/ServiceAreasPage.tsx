@@ -3,7 +3,7 @@ import { useDocumentMeta } from '@shared/hooks/useDocumentMeta'
 import { listStatusOf } from '@shared/utils/listStatus'
 import { useSearchParams } from 'react-router-dom'
 
-import { AddServiceAreaForm } from '../components/AddServiceAreaForm'
+import { AddServiceAreaForm } from '../components/forms/AddServiceAreaForm'
 import { RemoveServiceAreaDialog } from '../components/RemoveServiceAreaDialog'
 import { ServiceAreaList } from '../components/ServiceAreaList'
 import { SERVICE_AREAS_CONTENT } from '../data/serviceAreasContent'

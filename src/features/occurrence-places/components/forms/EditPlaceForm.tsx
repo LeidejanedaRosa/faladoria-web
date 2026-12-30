@@ -1,18 +1,22 @@
 import { useEffect, useId } from 'react'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, FormAlert } from '@shared/components/ui'
+import { FormAlert, SaveCancelActions } from '@shared/components/ui'
+import { isSameDraft } from '@shared/utils/isSameDraft'
 import { useForm } from 'react-hook-form'
 
-import { PLACES_CONTENT } from '../data/placesContent'
-import { useUpdatePlace } from '../hooks/usePlaceMutations'
+import { PLACES_CONTENT } from '../../data/placesContent'
+import { useUpdatePlace } from '../../hooks/usePlaceMutations'
 import {
   type PlaceDetailsInput,
   placeDetailsSchema,
   type PlaceDetailsValues,
-} from '../schemas/placeDetailsSchema'
-import type { OccurrencePlace } from '../services/occurrencePlacesApi'
-import { isDuplicateName, placeErrorMessage } from '../utils/placeErrorMessage'
+} from '../../schemas/placeDetailsSchema'
+import type { OccurrencePlace } from '../../services/occurrencePlacesApi'
+import {
+  isDuplicateName,
+  placeErrorMessage,
+} from '../../utils/placeErrorMessage'
 import { PlaceFields } from './PlaceFields'
 
 const { row, errors } = PLACES_CONTENT
@@ -21,12 +25,19 @@ interface EditPlaceFormProps {
   place: OccurrencePlace
   /** Called with the announcement after saving, or with nothing when cancelled. */
   onDone: (message?: string) => void
+  /** Called instead when the fields changed while saving: the form stays open with the new values. */
+  onSaved: (message: string) => void
 }
 
-export const EditPlaceForm = ({ place, onDone }: EditPlaceFormProps) => {
+export const EditPlaceForm = ({
+  place,
+  onDone,
+  onSaved,
+}: EditPlaceFormProps) => {
   const {
     register,
     handleSubmit,
+    getValues,
     setError,
     setFocus,
     formState: { errors: fieldErrors },
@@ -43,11 +54,16 @@ export const EditPlaceForm = ({ place, onDone }: EditPlaceFormProps) => {
 
   useEffect(() => setFocus('name'), [setFocus])
 
-  const onSubmit = (details: PlaceDetailsValues) =>
+  const onSubmit = (details: PlaceDetailsValues) => {
+    const sent = getValues()
     updateMutation.mutate(
       { occurrencePlaceId: place.id, ...details },
       {
-        onSuccess: () => onDone(row.saved(details.name)),
+        onSuccess: () => {
+          const message = row.saved(details.name)
+          if (isSameDraft(sent, getValues())) onDone(message)
+          else onSaved(message)
+        },
         onError: error => {
           if (isDuplicateName(error)) {
             setError(
@@ -59,6 +75,7 @@ export const EditPlaceForm = ({ place, onDone }: EditPlaceFormProps) => {
         },
       }
     )
+  }
 
   return (
     <form
@@ -81,18 +98,11 @@ export const EditPlaceForm = ({ place, onDone }: EditPlaceFormProps) => {
         errors={fieldErrors}
         nameHint={row.hint}
       />
-      <div className='flex flex-wrap gap-3'>
-        <Button
-          type='submit'
-          isLoading={updateMutation.isPending}
-          loadingText={row.saving}
-        >
-          {row.save}
-        </Button>
-        <Button variant='secondary' onClick={() => onDone()}>
-          {row.cancel}
-        </Button>
-      </div>
+      <SaveCancelActions
+        isSaving={updateMutation.isPending}
+        onCancel={() => onDone()}
+        labels={row}
+      />
     </form>
   )
 }

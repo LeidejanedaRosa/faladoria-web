@@ -1,5 +1,6 @@
 import { fakeCategoriesApi } from '@/test/fakeCategoriesApi'
 import { MEDICINE, OTHERS_REMOVED, WAITING } from '@/test/fixtures/categories'
+import { holdResponses } from '@/test/holdResponses'
 import { stubApi } from '@/test/mockFetch'
 import { createQueryWrapper } from '@/test/queryClient'
 
@@ -269,5 +270,51 @@ describe('CategoriesPage', () => {
     )
     expect(listHeading()).toHaveFocus()
     expect(state.active.map(item => item.name)).toContain('Outros')
+  })
+
+  describe('while the API is slow', () => {
+    it('keeps a new name typed while the classification was being added', async () => {
+      const { hold, release } = holdResponses()
+      renderPage({ holdChanges: hold })
+      await screen.findByText('Falta de medicamento')
+
+      await add('Falta de vacina')
+      await userEvent.clear(nameField())
+      await userEvent.type(nameField(), 'Falta de leito')
+      release()
+
+      await waitFor(() =>
+        expect(announcement()).toHaveTextContent(
+          '“Falta de vacina” foi adicionada à lista.'
+        )
+      )
+      expect(nameField()).toHaveValue('Falta de leito')
+    })
+
+    it('keeps the rename open with what was changed while saving', async () => {
+      const { hold, release } = holdResponses()
+      renderPage({ holdChanges: hold })
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Renomear “Falta de medicamento”',
+        })
+      )
+      const field = screen.getByRole('textbox', { name: 'Novo nome' })
+      await userEvent.clear(field)
+      await userEvent.type(field, 'Falta de remédio')
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      await userEvent.type(field, 's')
+      release()
+
+      await waitFor(() =>
+        expect(announcement()).toHaveTextContent(
+          '“Falta de medicamento” agora se chama “Falta de remédio”.'
+        )
+      )
+      expect(screen.getByRole('textbox', { name: 'Novo nome' })).toHaveValue(
+        'Falta de remédios'
+      )
+    })
   })
 })

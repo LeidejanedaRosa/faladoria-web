@@ -5,7 +5,7 @@ import { formatDay } from '@shared/utils/formatDay'
 
 import { CATEGORIES_CONTENT } from '../data/categoriesContent'
 import type { Category } from '../services/categoriesApi'
-import { RenameCategoryForm } from './RenameCategoryForm'
+import { RenameCategoryForm } from './forms/RenameCategoryForm'
 
 const { list, row } = CATEGORIES_CONTENT
 
@@ -14,6 +14,7 @@ interface CategoryRowProps {
   isEditing: boolean
   onEdit: () => void
   onEditDone: (message?: string) => void
+  onSaved: (message: string) => void
   onRemove: () => void
   onReactivate: () => void
   isReactivating: boolean
@@ -24,6 +25,7 @@ export const CategoryRow = ({
   isEditing,
   onEdit,
   onEditDone,
+  onSaved,
   onRemove,
   onReactivate,
   isReactivating,
@@ -41,7 +43,11 @@ export const CategoryRow = ({
   if (isEditing) {
     return (
       <li className='border-b border-slate-100 p-4 last:border-b-0 sm:px-5'>
-        <RenameCategoryForm category={category} onDone={onEditDone} />
+        <RenameCategoryForm
+          category={category}
+          onDone={onEditDone}
+          onSaved={onSaved}
+        />
       </li>
     )
   }

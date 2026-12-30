@@ -4,6 +4,23 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## Uma ref para dois elementos de tipos diferentes não compila
+
+**Data**: 2026-12-30
+
+**Sintoma**: o alvo de foco do "Tentar de novo" passou a ser a `<ul>` (lista com linhas) ou o `<p>`
+(lista vazia). Com `useRecoveryFocus<HTMLElement>`, o `ref={targetRef}` falhava nos dois:
+`Type 'RefObject<HTMLElement | null>' is not assignable to type 'Ref<HTMLUListElement>'`.
+
+**Causa raiz**: um `RefObject` é lido e escrito, então o TypeScript exige o tipo exato do elemento:
+um `RefObject<HTMLElement>` poderia guardar um elemento que não é uma `<ul>`.
+
+**Solução**: uma ref em forma de função, que só escreve:
+`const focusTarget = (node: HTMLElement | null) => { targetRef.current = node }`. Uma função que
+aceita qualquer `HTMLElement` serve onde se espera uma que aceita uma `<ul>` ou um `<p>`.
+
+---
+
 ## O select volta a mostrar a opção antiga depois do `reset`
 
 **Data**: 2026-12-29

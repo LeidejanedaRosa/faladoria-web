@@ -5,6 +5,7 @@ import {
   MG_CITIES,
   VARGINHA,
 } from '@/test/fixtures/serviceAreas'
+import { holdResponses } from '@/test/holdResponses'
 import { stubApi } from '@/test/mockFetch'
 import { createQueryWrapper } from '@/test/queryClient'
 
@@ -347,5 +348,48 @@ describe('ServiceAreasPage', () => {
     )
     expect(listHeading()).toHaveFocus()
     expect(state.active.map(area => area.city)).toContain('Lavras')
+  })
+
+  describe('while the API is slow', () => {
+    it('keeps a state chosen while the city was being added', async () => {
+      const { hold, release } = holdResponses()
+      renderPage({ holdChanges: hold })
+      await screen.findByText('Varginha/MG')
+      await userEvent.selectOptions(stateField(), 'MG')
+      await chooseCity('lav', 'Lavras')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Adicionar cidade' })
+      )
+
+      await userEvent.selectOptions(stateField(), 'SP')
+      release()
+
+      await waitFor(() =>
+        expect(announcement()).toHaveTextContent(
+          'Lavras/MG foi adicionada à lista.'
+        )
+      )
+      expect(stateField()).toHaveValue('SP')
+    })
+
+    it('keeps the correction open with what was changed while saving', async () => {
+      const { hold, release } = holdResponses()
+      renderPage({ holdChanges: hold })
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Corrigir Varginha/MG' })
+      )
+      await chooseCity('vargem', 'Vargem Alegre', 1)
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+
+      await userEvent.selectOptions(stateField(1), 'SP')
+      release()
+
+      await waitFor(() =>
+        expect(announcement()).toHaveTextContent(
+          'A cidade foi corrigida para Vargem Alegre/MG.'
+        )
+      )
+      expect(stateField(1)).toHaveValue('SP')
+    })
   })
 })

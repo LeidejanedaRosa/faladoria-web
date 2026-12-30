@@ -10,6 +10,8 @@ interface FakeOptions {
   accountsInCity?: number
   /** Answers every change with this error code instead of applying it. */
   failChangesWith?: { status: number; code: string }
+  /** Holds every change until it resolves: what the screen does while a save is pending. */
+  holdChanges?: Promise<unknown>
   ibgeDown?: boolean
 }
 
@@ -28,6 +30,7 @@ export const fakeServiceAreasApi = (
     cities = [],
     accountsInCity = 0,
     failChangesWith,
+    holdChanges,
     ibgeDown = false,
   }: FakeOptions = {}
 ) => {
@@ -85,6 +88,7 @@ export const fakeServiceAreasApi = (
       )
     }
     if (init?.method === 'POST') {
+      await holdChanges
       if (failChangesWith)
         return apiErrorResponse(failChangesWith.status, failChangesWith.code)
       changes[url.pathname](bodyOf(init))

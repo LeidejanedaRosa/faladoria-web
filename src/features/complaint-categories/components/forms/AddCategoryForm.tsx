@@ -2,19 +2,20 @@ import { useRef } from 'react'
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button, FormAlert, TextField } from '@shared/components/ui'
+import { isSameDraft } from '@shared/utils/isSameDraft'
 import { mergeRefs } from '@shared/utils/mergeRefs'
 import { useForm } from 'react-hook-form'
 
-import { CATEGORIES_CONTENT } from '../data/categoriesContent'
-import { useCreateCategory } from '../hooks/useCategoryMutations'
+import { CATEGORIES_CONTENT } from '../../data/categoriesContent'
+import { useCreateCategory } from '../../hooks/useCategoryMutations'
 import {
   categoryNameSchema,
   type CategoryNameValues,
-} from '../schemas/categoryNameSchema'
+} from '../../schemas/categoryNameSchema'
 import {
   categoryErrorMessage,
   isDuplicateName,
-} from '../utils/categoryErrorMessage'
+} from '../../utils/categoryErrorMessage'
 
 const { add, errors } = CATEGORIES_CONTENT
 
@@ -27,6 +28,7 @@ export const AddCategoryForm = ({ onAdded }: AddCategoryFormProps) => {
     register,
     handleSubmit,
     reset,
+    getValues,
     setError,
     formState: { errors: fieldErrors },
   } = useForm<CategoryNameValues>({
@@ -38,10 +40,12 @@ export const AddCategoryForm = ({ onAdded }: AddCategoryFormProps) => {
   const nameRef = useRef<HTMLInputElement>(null)
   const { ref: registerRef, ...nameField } = register('name')
 
-  const onSubmit = ({ name }: CategoryNameValues) =>
+  const onSubmit = ({ name }: CategoryNameValues) => {
+    const sent = getValues()
     createMutation.mutate(name, {
       onSuccess: () => {
         onAdded(add.added(name))
+        if (!isSameDraft(sent, getValues())) return
         // Ready for the next one: classifications are usually added a few at a time.
         reset({ name: '' })
         nameRef.current?.focus()
@@ -56,6 +60,7 @@ export const AddCategoryForm = ({ onAdded }: AddCategoryFormProps) => {
         }
       },
     })
+  }
 
   return (
     <form

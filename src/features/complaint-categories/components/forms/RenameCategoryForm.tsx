@@ -1,20 +1,21 @@
 import { useEffect, useId } from 'react'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, FormAlert, TextField } from '@shared/components/ui'
+import { FormAlert, SaveCancelActions, TextField } from '@shared/components/ui'
+import { isSameDraft } from '@shared/utils/isSameDraft'
 import { useForm } from 'react-hook-form'
 
-import { CATEGORIES_CONTENT } from '../data/categoriesContent'
-import { useRenameCategory } from '../hooks/useCategoryMutations'
+import { CATEGORIES_CONTENT } from '../../data/categoriesContent'
+import { useRenameCategory } from '../../hooks/useCategoryMutations'
 import {
   categoryNameSchema,
   type CategoryNameValues,
-} from '../schemas/categoryNameSchema'
-import type { Category } from '../services/categoriesApi'
+} from '../../schemas/categoryNameSchema'
+import type { Category } from '../../services/categoriesApi'
 import {
   categoryErrorMessage,
   isDuplicateName,
-} from '../utils/categoryErrorMessage'
+} from '../../utils/categoryErrorMessage'
 
 const { row, errors } = CATEGORIES_CONTENT
 
@@ -22,15 +23,19 @@ interface RenameCategoryFormProps {
   category: Category
   /** Called with the announcement after saving, or with nothing when cancelled. */
   onDone: (message?: string) => void
+  /** Called instead when the fields changed while saving: the form stays open with the new values. */
+  onSaved: (message: string) => void
 }
 
 export const RenameCategoryForm = ({
   category,
   onDone,
+  onSaved,
 }: RenameCategoryFormProps) => {
   const {
     register,
     handleSubmit,
+    getValues,
     setError,
     setFocus,
     formState: { errors: fieldErrors },
@@ -43,11 +48,16 @@ export const RenameCategoryForm = ({
 
   useEffect(() => setFocus('name'), [setFocus])
 
-  const onSubmit = ({ name }: CategoryNameValues) =>
+  const onSubmit = ({ name }: CategoryNameValues) => {
+    const sent = getValues()
     renameMutation.mutate(
       { categoryId: category.id, name },
       {
-        onSuccess: () => onDone(row.renamed(category.name, name)),
+        onSuccess: () => {
+          const message = row.renamed(category.name, name)
+          if (isSameDraft(sent, getValues())) onDone(message)
+          else onSaved(message)
+        },
         onError: error => {
           if (isDuplicateName(error)) {
             setError(
@@ -59,6 +69,7 @@ export const RenameCategoryForm = ({
         },
       }
     )
+  }
 
   return (
     <form
@@ -81,18 +92,11 @@ export const RenameCategoryForm = ({
         className='max-w-xl'
         {...register('name')}
       />
-      <div className='flex flex-wrap gap-3'>
-        <Button
-          type='submit'
-          isLoading={renameMutation.isPending}
-          loadingText={row.saving}
-        >
-          {row.save}
-        </Button>
-        <Button variant='secondary' onClick={() => onDone()}>
-          {row.cancel}
-        </Button>
-      </div>
+      <SaveCancelActions
+        isSaving={renameMutation.isPending}
+        onCancel={() => onDone()}
+        labels={row}
+      />
     </form>
   )
 }

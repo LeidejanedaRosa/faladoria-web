@@ -1,18 +1,19 @@
 import { useEffect, useId, useRef } from 'react'
 
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, FormAlert } from '@shared/components/ui'
+import { FormAlert, SaveCancelActions } from '@shared/components/ui'
 import { isApiError } from '@shared/lib/api'
+import { isSameDraft } from '@shared/utils/isSameDraft'
 import { useForm } from 'react-hook-form'
 
-import { SERVICE_AREAS_CONTENT } from '../data/serviceAreasContent'
-import { useUpdateServiceAreaLocation } from '../hooks/useServiceAreaMutations'
+import { SERVICE_AREAS_CONTENT } from '../../data/serviceAreasContent'
+import { useUpdateServiceAreaLocation } from '../../hooks/useServiceAreaMutations'
 import {
   cityLocationSchema,
   type CityLocationValues,
-} from '../schemas/cityLocationSchema'
-import type { ServiceArea } from '../services/serviceAreasApi'
-import { serviceAreaErrorMessage } from '../utils/serviceAreaErrorMessage'
+} from '../../schemas/cityLocationSchema'
+import type { ServiceArea } from '../../services/serviceAreasApi'
+import { serviceAreaErrorMessage } from '../../utils/serviceAreaErrorMessage'
 import { CityFields } from './CityFields'
 
 const { row, errors } = SERVICE_AREAS_CONTENT
@@ -21,16 +22,20 @@ interface EditServiceAreaFormProps {
   area: ServiceArea
   /** Called with the announcement after saving, or with nothing when cancelled. */
   onDone: (message?: string) => void
+  /** Called instead when the fields changed while saving: the form stays open with the new values. */
+  onSaved: (message: string) => void
 }
 
 export const EditServiceAreaForm = ({
   area,
   onDone,
+  onSaved,
 }: EditServiceAreaFormProps) => {
-  const { control, handleSubmit, setError } = useForm<CityLocationValues>({
-    resolver: zodResolver(cityLocationSchema),
-    defaultValues: { state: area.state, city: area.city },
-  })
+  const { control, handleSubmit, getValues, setError } =
+    useForm<CityLocationValues>({
+      resolver: zodResolver(cityLocationSchema),
+      defaultValues: { state: area.state, city: area.city },
+    })
   const updateMutation = useUpdateServiceAreaLocation()
   const cityInputRef = useRef<HTMLInputElement>(null)
   const captionId = useId()
@@ -39,11 +44,16 @@ export const EditServiceAreaForm = ({
     cityInputRef.current?.focus()
   }, [])
 
-  const onSubmit = (location: CityLocationValues) =>
+  const onSubmit = (location: CityLocationValues) => {
+    const sent = getValues()
     updateMutation.mutate(
       { serviceAreaId: area.id, ...location },
       {
-        onSuccess: () => onDone(row.updated(location.city, location.state)),
+        onSuccess: () => {
+          const message = row.updated(location.city, location.state)
+          if (isSameDraft(sent, getValues())) onDone(message)
+          else onSaved(message)
+        },
         onError: error => {
           if (
             isApiError(error) &&
@@ -58,6 +68,7 @@ export const EditServiceAreaForm = ({
         },
       }
     )
+  }
 
   const isDuplicate =
     isApiError(updateMutation.error) &&
@@ -81,18 +92,11 @@ export const EditServiceAreaForm = ({
         cityInputRef={cityInputRef}
         editingAreaId={area.id}
       />
-      <div className='flex flex-wrap gap-3'>
-        <Button
-          type='submit'
-          isLoading={updateMutation.isPending}
-          loadingText={row.saving}
-        >
-          {row.save}
-        </Button>
-        <Button variant='secondary' onClick={() => onDone()}>
-          {row.cancel}
-        </Button>
-      </div>
+      <SaveCancelActions
+        isSaving={updateMutation.isPending}
+        onCancel={() => onDone()}
+        labels={row}
+      />
     </form>
   )
 }
