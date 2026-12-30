@@ -1,8 +1,9 @@
 import { useCategories } from '@features/complaint-categories'
 import { useOccurrencePlaces } from '@features/occurrence-places'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, type UseFormSetError } from 'react-hook-form'
 
+import { MODERATION_CONTENT } from '../data/moderationContent'
 import { publishSchema, type PublishValues } from '../schemas/moderationSchemas'
 import type { ComplaintDetail, ServedCity } from '../services/complaintsApi'
 import { cityKeyOf, cityOfKey, servedCityOf } from '../utils/cityKey'
@@ -10,9 +11,30 @@ import {
   fieldOfModerationError,
   moderationErrorMessage,
 } from '../utils/moderationErrorMessage'
+import { vanishedChoices } from '../utils/vanishedChoices'
 import type { Moderation } from './useModeration'
 
 const NO_CITY: ServedCity = { city: '', state: '' }
+
+const { errors } = MODERATION_CONTENT
+const CHOOSE_AGAIN = {
+  cityKey: errors.cityRequired,
+  categoryId: errors.categoryRequired,
+  occurrencePlaceId: errors.placeRequired,
+} as const
+
+/** Each vanished choice asks to be made again; the first one gets the focus. */
+const chooseAgain = (
+  setError: UseFormSetError<PublishValues>,
+  fields: readonly (keyof typeof CHOOSE_AGAIN)[]
+) =>
+  fields.forEach((field, index) =>
+    setError(
+      field,
+      { message: CHOOSE_AGAIN[field] },
+      { shouldFocus: index === 0 }
+    )
+  )
 
 interface PublishFormOptions {
   complaint: ComplaintDetail
@@ -60,6 +82,19 @@ export const usePublishForm = ({
   }
 
   const submit = form.handleSubmit(({ cityKey, ...values }) => {
+    const vanished = vanishedChoices(
+      { cityKey, ...values },
+      {
+        cities,
+        categoryIds: categories.data?.map(category => category.id),
+        placeIds: places.data?.map(place => place.id),
+      }
+    )
+    if (vanished.length > 0) {
+      chooseAgain(form.setError, vanished)
+      return
+    }
+    // Found by vanishedChoices above; the check only tells TypeScript.
     const chosen = cityOfKey(cities, cityKey)
     if (!chosen) return
     publish.mutate(

@@ -15,8 +15,8 @@ import {
 } from '@/test/mockFetch'
 import { createQueryWrapper, renderWithQueryClient } from '@/test/queryClient'
 
-import { useQuery } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { focusManager, useQuery } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -102,6 +102,7 @@ const choose = async (
 }
 
 afterEach(() => {
+  focusManager.setFocused(undefined)
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
@@ -266,6 +267,36 @@ describe('ComplaintModeration', () => {
       expect(screen.getByLabelText('Relato')).toHaveValue(
         'A UBS está sem pediatra.'
       )
+    })
+
+    it('should ask for the city again, and send nothing, when a reload drops it', async () => {
+      const user = userEvent.setup()
+      let citiesAnswered = 0
+      const fetchMock = setUp({
+        '/api/public/service-areas': () =>
+          jsonResponse({
+            serviceAreas: citiesAnswered++ === 0 ? SERVED : SERVED.slice(0, 1),
+          }),
+      })
+      show()
+      await fillTexts(user)
+      await choose(user, 'Classificação', MEDICINE.name)
+      await choose(user, 'Local', 'UBS Vila Pinto · UBS')
+      // Leaving the selects: a blur on one of them would hand the form its new, empty value.
+      await user.click(screen.getByLabelText('Título'))
+
+      // Back to the window: the cities reload, and Varginha is no longer served. The city field
+      // never had the focus, so nothing told the form its option went away.
+      act(() => {
+        focusManager.setFocused(false)
+        focusManager.setFocused(true)
+      })
+      await waitFor(() => expect(citiesAnswered).toBe(2))
+      await user.click(screen.getByRole('button', { name: 'Publicar caso' }))
+
+      expect(await screen.findByText('Escolha a cidade.')).toBeInTheDocument()
+      expect(screen.getByLabelText('Cidade')).toHaveFocus()
+      expect(calledPaths(fetchMock)).not.toContain(APPROVE)
     })
 
     it('should say so above the form when someone else handled the case first', async () => {
