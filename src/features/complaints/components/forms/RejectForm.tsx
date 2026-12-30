@@ -48,6 +48,7 @@ export const RejectForm = ({ reject }: RejectFormProps) => {
         label={content.reason}
         hint={content.reasonHint}
         error={errors.reason?.message}
+        aria-required
         rows={3}
         {...register('reason')}
       />

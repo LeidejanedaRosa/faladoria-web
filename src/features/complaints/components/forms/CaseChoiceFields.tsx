@@ -83,6 +83,7 @@ const CategoryField = ({
   <SelectField
     label={content.category}
     error={errors.categoryId?.message}
+    aria-required
     hint={listHint(
       categories,
       <>
@@ -127,6 +128,7 @@ const PlaceField = ({
     <SelectField
       label={content.place}
       error={errors.occurrencePlaceId?.message}
+      aria-required
       hint={hint}
       {...register('occurrencePlaceId')}
     >
@@ -155,6 +157,7 @@ export const CaseChoiceFields = ({
     <SelectField
       label={content.city}
       error={fieldProps.errors.cityKey?.message}
+      aria-required
       className='sm:col-span-2'
       {...fieldProps.register('cityKey', { onChange: onCityChange })}
     >

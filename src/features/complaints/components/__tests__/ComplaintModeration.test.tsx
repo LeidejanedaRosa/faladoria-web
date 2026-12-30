@@ -497,6 +497,26 @@ describe('ComplaintModeration', () => {
     })
   })
 
+  it('should tell screen readers that every field is required', async () => {
+    setUp()
+    show()
+
+    await screen.findByLabelText('Título')
+    for (const label of [
+      'Título',
+      'Relato',
+      'Cidade',
+      'Classificação',
+      'Local',
+      'Justificativa',
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute(
+        'aria-required',
+        'true'
+      )
+    }
+  })
+
   it('should say where the case is when it left "Em aberto" in other hands', () => {
     setUp()
     show(buildComplaintDetail({ status: 'rejected' }))

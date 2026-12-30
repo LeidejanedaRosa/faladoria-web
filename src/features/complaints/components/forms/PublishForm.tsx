@@ -50,6 +50,7 @@ export const PublishForm = ({ isAdmin, ...options }: PublishFormProps) => {
         label={content.title}
         hint={content.titleHint}
         error={errors.title?.message}
+        aria-required
         autoComplete='off'
         {...register('title')}
       />
@@ -57,6 +58,7 @@ export const PublishForm = ({ isAdmin, ...options }: PublishFormProps) => {
         label={content.description}
         hint={content.descriptionHint}
         error={errors.description?.message}
+        aria-required
         rows={5}
         {...register('description')}
       />
