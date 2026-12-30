@@ -6,6 +6,56 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-30 — Mudar a situação: um formulário com opções, "Resolvida" pede confirmação
+
+**Contexto**: terceira fatia da aba Tratar. Três rotas com o mesmo corpo (`docs/API.md` do
+backend, 7.3): `start-progress`, `mark-unresolved` e `resolve`. `publicMessage` é obrigatória
+(até 500) e **vai para o quadro público**; `internalNote` é opcional (até 2.000) e fica com a
+equipe e o gestor. A admin e o gestor mudam qualquer caso publicado da sua alçada; a assistente,
+só o caso que é dela (`403 COMPLAINT_NOT_ASSIGNED_TO_YOU`). Num caso sigiloso, o texto do gestor não
+é publicado: o quadro mostra um texto padrão, e o detalhe dele avisa antes
+(`publicMessageHandling: 'replacedByStandardText'`).
+
+**Decisão** (as três escolhas de produto são da Leidejane):
+
+- **O gestor ganha as abas Resumo e Tratar**, como a equipe. O formulário é o mesmo, e o Resumo
+  continua só de leitura. Antes, a gaveta dele não tinha abas.
+- **Um formulário com radios**, só com o que a API aceita a partir da situação atual, cada opção
+  com o que significa. A tabela de transições foi copiada do backend (`NEXT_STATUSES`) só para não
+  oferecer o que ele recusaria: quem decide continua sendo a API (`409`), então uma diferença
+  entre as duas tabelas mostra uma opção a mais ou a menos, nunca grava uma transição errada.
+- **Só "Resolvida" pede confirmação**: é a única que não tem volta. As outras vão direto.
+- **O rótulo diz onde o texto vai** antes de a pessoa escrever: "Mensagem para o quadro público",
+  com "não escreva o nome nem o telefone". No caso sigiloso do gestor: aviso âmbar, o rótulo vira
+  "Mensagem sobre a mudança", e a dica mostra o texto padrão da situação escolhida.
+- **O nome ou o telefone na mensagem** (`400 PUBLIC_MESSAGE_REVEALS_IDENTITY`) vira erro no
+  próprio campo, com o texto da API, que diz para onde levar o detalhe. A confirmação fecha e o
+  foco vai para o campo (ver TROUBLESHOOTING, "O diálogo devolve o foco").
+- **A mutação mora em `ComplaintStatusChange`, não no formulário**: "Resolvida" tira o formulário
+  da tela, e o resultado guardado nele iria junto (a lição do #140). O aviso de resultado recebe o
+  foco; numa segunda mudança ele monta de novo (`key`), e o foco volta para ele.
+- **Uma situação que sumiu não é enviada**: se outra pessoa mudou o caso, o radio escolhido some
+  sem disparar `change`, e o formulário ainda guarda o valor. No envio, a escolha é conferida
+  contra as opções atuais (a mesma regra do select do Responsável).
+- **O que foi escrito fica depois de um `409`**: pode ainda ser o que a pessoa quer dizer.
+- **Assistente sem o caso**: vê a situação e "Assuma o caso para poder mudar" (ninguém tem) ou
+  "Só quem está com o caso muda a situação" (uma colega tem; o Responsável, logo acima, já diz a
+  quem pedir).
+- **Abriu em aberto → Moderação; abriu publicado → Mudar a situação**, decidido quando a gaveta
+  abre. Depois de "Resolvida", o Responsável sai da aba (só importa com o caso em andamento) e fica
+  o aviso do resultado.
+- **`ActionOutcome`** saiu da Moderação para um componente da feature: os dois o usam.
+
+**Alternativas rejeitadas**:
+
+- **Mudar a situação no fim do Resumo do gestor**: menos cliques, mas mistura ler com agir numa
+  página longa, e no celular o formulário fica longe.
+- **Um botão por situação**, cada um abrindo o seu formulário: ações mais diretas, mas dois
+  formulários quase iguais e mais estado para cuidar.
+- **Confirmar toda mudança**: só "Resolvida" é irreversível; confirmar o resto atrasa sem proteger.
+
+---
+
 ## 2026-12-30 — Responsável pelo caso: assumir e passar, na aba Tratar
 
 **Contexto**: segunda fatia da aba Tratar. `POST /api/complaints/claim` (admin e assistente)

@@ -31,10 +31,32 @@ recebeu sai da lista e o select mostra vazio, mas o estado ainda guarda o id del
 olhava `toHaveValue('')` passava sem o `setChosen('')`. O defeito só aparece quando ela volta à
 lista (outra admin devolve o caso): o select voltaria com ela escolhida. O teste reproduz isso.
 
+**Também em radios** (Mudar a situação): quando outra pessoa muda o caso, o radio escolhido some
+das opções sem disparar `change`, e o react-hook-form continua com o valor dele. O envio confere a
+escolha contra as opções atuais e pede de novo.
+
 **Pegadinha no teste**: o react-hook-form sincroniza o valor no `blur`. Se o foco está num desses
 selects quando a opção some, o clique em "Publicar" tira o foco dele e o valor vazio chega ao
 formulário: o teste passa até sem a correção. Para reproduzir o defeito, o foco tem que estar em
 outro campo durante a recarga.
+
+---
+
+## O diálogo devolve o foco a quem o abriu e apaga o foco do erro
+
+**Sintoma**: em Mudar a situação, com "Resolvida" e uma mensagem que cita o nome da pessoa, a API
+responde `400 PUBLIC_MESSAGE_REVEALS_IDENTITY`. O código fechava a confirmação e punha o foco no
+campo da mensagem (`setError(..., { shouldFocus: true })`), mas o foco acabava no botão "Mudar a
+situação". O teste que afirmava o foco no campo falhou.
+
+**Causa**: o `ConfirmDialog` fecha num efeito (`useModalDialog`), depois da renderização, e
+devolve o foco a quem o abriu. Isso acontece **depois** do `setError`, e o foco do erro é
+desfeito. Quem usa leitor de tela ouviria o botão, não o erro.
+
+**Solução**: o `ConfirmDialog` já tem `returnFocusRef` ("para onde o foco vai ao fechar").
+`useStatusChangeForm` guarda o campo da mensagem num ref (unido ao do react-hook-form com
+`mergeRefs`) e, só quando o erro é de privacidade, aponta o `returnFocusRef` para ele antes de
+fechar. Em qualquer outro fechamento, o foco volta ao botão.
 
 ---
 

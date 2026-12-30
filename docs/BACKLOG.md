@@ -14,11 +14,11 @@ Nenhuma no momento.
 - **Reclamações: próximas fatias**, na ordem. A lista por situação (DECISIONS, 2026-12-18), a gaveta
   com o Resumo e a Conversa (DECISIONS, 2026-12-21), os filtros e os anexos (DECISIONS, 2026-12-29)
   já existem. O backend de todas está pronto.
-  1. **Gaveta: aba Tratar**, em 5 fatias, cada uma com seu PR. A Moderação (publicar ou recusar)
-     e o Responsável (assumir, passar) já existem (DECISIONS, 2026-12-30). Faltam: Mudar a
-     situação (F273, admin e gestor), Nota interna e liberar o nome, Corrigir a classificação (só
-     admin). A aba aparece em todo caso em andamento; num encerrado, volta com "Corrigir a
-     classificação".
+  1. **Gaveta: aba Tratar**, em 5 fatias, cada uma com seu PR. A Moderação (publicar ou recusar),
+     o Responsável (assumir, passar) e Mudar a situação (F273) já existem (DECISIONS,
+     2026-12-30). Faltam: Nota interna e liberar o nome, Corrigir a classificação (só admin). A
+     aba aparece em todo caso em andamento, também para o gestor; num encerrado, volta com
+     "Corrigir a classificação".
   2. **Gaveta: aba Histórico**, só para a admin (F275).
   3. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
      `/api/occurrence-places/*`, `/api/complaints/update-curated-data`.
