@@ -4,17 +4,17 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Button, FormAlert, TextField } from '@shared/components/ui'
 import { useForm } from 'react-hook-form'
 
-import { CATEGORIES_CONTENT } from '../data/categoriesContent'
-import { useRenameCategory } from '../hooks/useCategoryMutations'
+import { CATEGORIES_CONTENT } from '../../data/categoriesContent'
+import { useRenameCategory } from '../../hooks/useCategoryMutations'
 import {
   categoryNameSchema,
   type CategoryNameValues,
-} from '../schemas/categoryNameSchema'
-import type { Category } from '../services/categoriesApi'
+} from '../../schemas/categoryNameSchema'
+import type { Category } from '../../services/categoriesApi'
 import {
   categoryErrorMessage,
   isDuplicateName,
-} from '../utils/categoryErrorMessage'
+} from '../../utils/categoryErrorMessage'
 
 const { row, errors } = CATEGORIES_CONTENT
 

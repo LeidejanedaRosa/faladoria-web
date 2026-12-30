@@ -4,9 +4,9 @@ import { SelectField, TextField } from '@shared/components/ui'
 import { mergeRefs } from '@shared/utils/mergeRefs'
 import type { FieldErrors, UseFormRegister } from 'react-hook-form'
 
-import { PLACE_TYPE_LABELS, PLACES_CONTENT } from '../data/placesContent'
-import type { PlaceDetailsInput } from '../schemas/placeDetailsSchema'
-import { PLACE_TYPES } from '../services/occurrencePlacesApi'
+import { PLACE_TYPE_LABELS, PLACES_CONTENT } from '../../data/placesContent'
+import type { PlaceDetailsInput } from '../../schemas/placeDetailsSchema'
+import { PLACE_TYPES } from '../../services/occurrencePlacesApi'
 
 const { fields } = PLACES_CONTENT
 

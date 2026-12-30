@@ -5,14 +5,14 @@ import { Button, FormAlert } from '@shared/components/ui'
 import { isApiError } from '@shared/lib/api'
 import { useForm } from 'react-hook-form'
 
-import { SERVICE_AREAS_CONTENT } from '../data/serviceAreasContent'
-import { useUpdateServiceAreaLocation } from '../hooks/useServiceAreaMutations'
+import { SERVICE_AREAS_CONTENT } from '../../data/serviceAreasContent'
+import { useUpdateServiceAreaLocation } from '../../hooks/useServiceAreaMutations'
 import {
   cityLocationSchema,
   type CityLocationValues,
-} from '../schemas/cityLocationSchema'
-import type { ServiceArea } from '../services/serviceAreasApi'
-import { serviceAreaErrorMessage } from '../utils/serviceAreaErrorMessage'
+} from '../../schemas/cityLocationSchema'
+import type { ServiceArea } from '../../services/serviceAreasApi'
+import { serviceAreaErrorMessage } from '../../utils/serviceAreaErrorMessage'
 import { CityFields } from './CityFields'
 
 const { row, errors } = SERVICE_AREAS_CONTENT

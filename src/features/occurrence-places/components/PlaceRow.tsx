@@ -5,7 +5,7 @@ import { formatDay } from '@shared/utils/formatDay'
 
 import { PLACE_TYPE_LABELS, PLACES_CONTENT } from '../data/placesContent'
 import type { OccurrencePlace } from '../services/occurrencePlacesApi'
-import { EditPlaceForm } from './EditPlaceForm'
+import { EditPlaceForm } from './forms/EditPlaceForm'
 
 const { list, row } = PLACES_CONTENT
 

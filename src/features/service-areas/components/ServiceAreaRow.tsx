@@ -5,7 +5,7 @@ import { formatDay } from '@shared/utils/formatDay'
 
 import { SERVICE_AREAS_CONTENT } from '../data/serviceAreasContent'
 import type { ServiceArea } from '../services/serviceAreasApi'
-import { EditServiceAreaForm } from './EditServiceAreaForm'
+import { EditServiceAreaForm } from './forms/EditServiceAreaForm'
 
 const { list, row } = SERVICE_AREAS_CONTENT
 

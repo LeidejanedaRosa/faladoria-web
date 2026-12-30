@@ -4,15 +4,18 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Button, FormAlert } from '@shared/components/ui'
 import { useForm } from 'react-hook-form'
 
-import { PLACES_CONTENT } from '../data/placesContent'
-import { useCreatePlace } from '../hooks/usePlaceMutations'
+import { PLACES_CONTENT } from '../../data/placesContent'
+import { useCreatePlace } from '../../hooks/usePlaceMutations'
 import {
   type PlaceDetailsInput,
   placeDetailsSchema,
   type PlaceDetailsValues,
-} from '../schemas/placeDetailsSchema'
-import type { PlaceCity } from '../services/occurrencePlacesApi'
-import { isDuplicateName, placeErrorMessage } from '../utils/placeErrorMessage'
+} from '../../schemas/placeDetailsSchema'
+import type { PlaceCity } from '../../services/occurrencePlacesApi'
+import {
+  isDuplicateName,
+  placeErrorMessage,
+} from '../../utils/placeErrorMessage'
 import { PlaceFields } from './PlaceFields'
 
 const { add, errors, fields } = PLACES_CONTENT

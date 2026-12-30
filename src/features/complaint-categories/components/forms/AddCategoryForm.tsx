@@ -5,16 +5,16 @@ import { Button, FormAlert, TextField } from '@shared/components/ui'
 import { mergeRefs } from '@shared/utils/mergeRefs'
 import { useForm } from 'react-hook-form'
 
-import { CATEGORIES_CONTENT } from '../data/categoriesContent'
-import { useCreateCategory } from '../hooks/useCategoryMutations'
+import { CATEGORIES_CONTENT } from '../../data/categoriesContent'
+import { useCreateCategory } from '../../hooks/useCategoryMutations'
 import {
   categoryNameSchema,
   type CategoryNameValues,
-} from '../schemas/categoryNameSchema'
+} from '../../schemas/categoryNameSchema'
 import {
   categoryErrorMessage,
   isDuplicateName,
-} from '../utils/categoryErrorMessage'
+} from '../../utils/categoryErrorMessage'
 
 const { add, errors } = CATEGORIES_CONTENT
 

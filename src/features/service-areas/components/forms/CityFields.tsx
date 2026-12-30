@@ -5,11 +5,11 @@ import { mergeRefs } from '@shared/utils/mergeRefs'
 import { normalizeForSearch } from '@shared/utils/normalizeForSearch'
 import { type Control, useController } from 'react-hook-form'
 
-import { BRAZILIAN_STATES } from '../data/brazilianStates'
-import { SERVICE_AREAS_CONTENT } from '../data/serviceAreasContent'
-import { useIbgeCities } from '../hooks/useIbgeCities'
-import { useServiceAreas } from '../hooks/useServiceAreas'
-import type { CityLocationValues } from '../schemas/cityLocationSchema'
+import { BRAZILIAN_STATES } from '../../data/brazilianStates'
+import { SERVICE_AREAS_CONTENT } from '../../data/serviceAreasContent'
+import { useIbgeCities } from '../../hooks/useIbgeCities'
+import { useServiceAreas } from '../../hooks/useServiceAreas'
+import type { CityLocationValues } from '../../schemas/cityLocationSchema'
 
 const { picker } = SERVICE_AREAS_CONTENT
 

@@ -5,7 +5,7 @@ import { formatDay } from '@shared/utils/formatDay'
 
 import { CATEGORIES_CONTENT } from '../data/categoriesContent'
 import type { Category } from '../services/categoriesApi'
-import { RenameCategoryForm } from './RenameCategoryForm'
+import { RenameCategoryForm } from './forms/RenameCategoryForm'
 
 const { list, row } = CATEGORIES_CONTENT
 

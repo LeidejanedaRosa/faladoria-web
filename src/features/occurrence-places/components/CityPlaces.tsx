@@ -7,7 +7,7 @@ import { useOccurrencePlaces } from '../hooks/useOccurrencePlaces'
 import { usePlaceActions } from '../hooks/usePlaceActions'
 import type { PlaceCity } from '../services/occurrencePlacesApi'
 import { placeErrorMessage } from '../utils/placeErrorMessage'
-import { AddPlaceForm } from './AddPlaceForm'
+import { AddPlaceForm } from './forms/AddPlaceForm'
 import { PlaceList } from './PlaceList'
 import { RemovePlaceDialog } from './RemovePlaceDialog'
 
