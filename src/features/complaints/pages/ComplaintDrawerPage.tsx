@@ -67,11 +67,14 @@ const ManagerCase = ({
   complaint: ComplaintDetail
   viewer: ComplaintViewer
 }) => {
-  useMarkAsRead(complaint, true)
+  const [shown, setShown] = useState('summary')
+  // The news is in the summary: on Tratar it is hidden, and a reload must not mark it read unseen.
+  useMarkAsRead(complaint, shown === 'summary')
   const hasTreatment = useHasTreatment(complaint)
   return (
     <Tabs
       label={content.tabsLabel}
+      onSelect={setShown}
       tabs={[
         {
           id: 'summary',

@@ -11,7 +11,8 @@ import {
 } from '@/test/mockFetch'
 import { createQueryWrapper, createTestQueryClient } from '@/test/queryClient'
 
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   Link,
@@ -82,6 +83,7 @@ const valueOf = (label: string) =>
   screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
 
 afterEach(() => {
+  focusManager.setFocused(undefined)
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
@@ -310,6 +312,38 @@ describe('ComplaintDrawerPage', () => {
       )
       await waitFor(() => expect(calledPaths(fetchMock)).toContain(READ_PATH))
     })
+  })
+
+  it("does not mark the manager's news read while Tratar hides the summary", async () => {
+    const user = userEvent.setup()
+    const state = {
+      complaint: buildManagerComplaintDetail({ status: 'inProgress' }),
+    }
+    const fetchMock = renderDrawer(
+      () => jsonResponse(state.complaint),
+      'manager'
+    )
+
+    await user.click(await screen.findByRole('tab', { name: 'Tratar' }))
+    state.complaint = {
+      ...state.complaint,
+      isUnread: true,
+      seenUntil: 'novidade',
+    }
+    act(() => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    await waitFor(() =>
+      expect(
+        calledPaths(fetchMock).filter(path => path === DETAIL_PATH).length
+      ).toBeGreaterThan(1)
+    )
+    await settle()
+    expect(calledPaths(fetchMock)).not.toContain(READ_PATH)
+
+    await user.click(screen.getByRole('tab', { name: 'Resumo' }))
+    await waitFor(() => expect(calledPaths(fetchMock)).toContain(READ_PATH))
   })
 
   it('starts the next case afresh: a draft never follows to another person', async () => {
