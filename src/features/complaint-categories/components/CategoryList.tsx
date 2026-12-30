@@ -94,6 +94,7 @@ export const CategoryList = ({
             setEditingId(null)
             if (message) onAnnounce(message)
           }}
+          onSaved={onAnnounce}
           onRemove={() => onRemove(category)}
           onReactivate={() => onReactivate(category)}
           isReactivating={reactivatingId === category.id}

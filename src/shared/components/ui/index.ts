@@ -16,6 +16,7 @@ export { LoadError } from './LoadError'
 export { LoadMore } from './LoadMore'
 export { StatusFilter } from './StatusFilter'
 export { EmptyList } from './EmptyList'
+export { SaveCancelActions } from './SaveCancelActions'
 
 export {
   ActivityIcon,

@@ -14,6 +14,7 @@ interface ServiceAreaRowProps {
   isEditing: boolean
   onEdit: () => void
   onEditDone: (message?: string) => void
+  onSaved: (message: string) => void
   onRemove: () => void
   onReactivate: () => void
   isReactivating: boolean
@@ -24,6 +25,7 @@ export const ServiceAreaRow = ({
   isEditing,
   onEdit,
   onEditDone,
+  onSaved,
   onRemove,
   onReactivate,
   isReactivating,
@@ -42,7 +44,11 @@ export const ServiceAreaRow = ({
   if (isEditing) {
     return (
       <li className='border-b border-slate-100 p-4 last:border-b-0 sm:px-5'>
-        <EditServiceAreaForm area={area} onDone={onEditDone} />
+        <EditServiceAreaForm
+          area={area}
+          onDone={onEditDone}
+          onSaved={onSaved}
+        />
       </li>
     )
   }

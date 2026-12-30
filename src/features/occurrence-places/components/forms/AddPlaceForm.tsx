@@ -2,6 +2,7 @@ import { useRef } from 'react'
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button, FormAlert } from '@shared/components/ui'
+import { isSameDraft } from '@shared/utils/isSameDraft'
 import { useForm } from 'react-hook-form'
 
 import { PLACES_CONTENT } from '../../data/placesContent'
@@ -33,6 +34,7 @@ export const AddPlaceForm = ({ city, onAdded }: AddPlaceFormProps) => {
     register,
     handleSubmit,
     reset,
+    getValues,
     setError,
     formState: { errors: fieldErrors },
   } = useForm<PlaceDetailsInput, unknown, PlaceDetailsValues>({
@@ -43,13 +45,15 @@ export const AddPlaceForm = ({ city, onAdded }: AddPlaceFormProps) => {
   // Its own ref: react-hook-form's setFocus does nothing right after a reset.
   const nameRef = useRef<HTMLInputElement>(null)
 
-  const onSubmit = (details: PlaceDetailsValues) =>
+  const onSubmit = (details: PlaceDetailsValues) => {
+    const sent = getValues()
     createMutation.mutate(
       // Only the two fields the route takes: the city given here may be a whole served-city record.
       { ...details, city: city.city, state: city.state },
       {
         onSuccess: () => {
           onAdded(add.added(details.name))
+          if (!isSameDraft(sent, getValues())) return
           // Ready for the next one: a city's places are usually added a few at a time.
           reset(EMPTY)
           nameRef.current?.focus()
@@ -65,6 +69,7 @@ export const AddPlaceForm = ({ city, onAdded }: AddPlaceFormProps) => {
         },
       }
     )
+  }
 
   return (
     <form

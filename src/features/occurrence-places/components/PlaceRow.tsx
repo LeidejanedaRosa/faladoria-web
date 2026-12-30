@@ -14,6 +14,7 @@ interface PlaceRowProps {
   isEditing: boolean
   onEdit: () => void
   onEditDone: (message?: string) => void
+  onSaved: (message: string) => void
   onRemove: () => void
   onReactivate: () => void
   isReactivating: boolean
@@ -24,6 +25,7 @@ export const PlaceRow = ({
   isEditing,
   onEdit,
   onEditDone,
+  onSaved,
   onRemove,
   onReactivate,
   isReactivating,
@@ -41,7 +43,7 @@ export const PlaceRow = ({
   if (isEditing) {
     return (
       <li className='border-b border-slate-100 p-4 last:border-b-0 sm:px-5'>
-        <EditPlaceForm place={place} onDone={onEditDone} />
+        <EditPlaceForm place={place} onDone={onEditDone} onSaved={onSaved} />
       </li>
     )
   }

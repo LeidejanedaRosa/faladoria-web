@@ -99,6 +99,7 @@ export const PlaceList = ({
             setEditingId(null)
             if (message) onAnnounce(message)
           }}
+          onSaved={onAnnounce}
           onRemove={() => onRemove(place)}
           onReactivate={() => onReactivate(place)}
           isReactivating={reactivatingId === place.id}

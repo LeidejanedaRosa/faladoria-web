@@ -91,6 +91,7 @@ export const ServiceAreaList = ({
             setEditingId(null)
             if (message) onAnnounce(message)
           }}
+          onSaved={onAnnounce}
           onRemove={() => onRemove(area)}
           onReactivate={() => onReactivate(area)}
           isReactivating={reactivatingId === area.id}
