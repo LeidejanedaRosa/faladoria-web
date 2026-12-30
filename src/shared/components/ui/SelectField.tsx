@@ -1,4 +1,4 @@
-import { type ComponentProps, useId } from 'react'
+import { type ComponentProps, type ReactNode, useId } from 'react'
 
 import { cn } from '@shared/utils/cn'
 import { joinIds } from '@shared/utils/joinIds'
@@ -7,7 +7,8 @@ import { FieldMessages } from './FieldMessages'
 
 interface SelectFieldProps extends ComponentProps<'select'> {
   label: string
-  hint?: string
+  /** Text, or text with a link or button in it (e.g. retry a list that failed). */
+  hint?: ReactNode
   error?: string
 }
 
@@ -34,7 +35,7 @@ export const SelectField = ({
       <select
         id={selectId}
         aria-invalid={error ? true : undefined}
-        aria-describedby={joinIds(hint && hintId, error && errorId)}
+        aria-describedby={joinIds(hint ? hintId : undefined, error && errorId)}
         className={cn(
           'min-h-12 w-full rounded-lg border bg-white px-3 text-base text-slate-900 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-600',
           error ? 'border-red-600' : 'border-slate-300'
