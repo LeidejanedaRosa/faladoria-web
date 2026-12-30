@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 
 import { Button, FieldMessages, FormAlert } from '@shared/components/ui'
 import { cn } from '@shared/utils/cn'
+import { isFocusLost } from '@shared/utils/isFocusLost'
 
 import { IDENTITY_CONTENT as content } from '../data/notesContent'
 import { useIdentitySharing } from '../hooks/useCaseNotes'
@@ -104,12 +105,15 @@ export const IdentitySharing = ({
   const isShared = Boolean(complaint.identitySharedWithManager)
   const stateRef = useRef<HTMLParagraphElement>(null)
   // The state when someone pressed a button: once it changes, that button gave way to the other
-  // one, and the focus goes to the sentence that says how it is now.
+  // one, and the focus goes to the sentence that says how it is now. Once only, and only if the
+  // focus went with the button: after a failure, the person may have moved on.
   const sharedWhenActed = useRef<boolean | undefined>(undefined)
 
   useEffect(() => {
     const acted = sharedWhenActed.current
-    if (acted !== undefined && acted !== isShared) stateRef.current?.focus()
+    if (acted === undefined || acted === isShared) return
+    sharedWhenActed.current = undefined
+    if (isFocusLost(null)) stateRef.current?.focus()
   }, [isShared])
 
   const act = (other: Sharing['share']) => () => {

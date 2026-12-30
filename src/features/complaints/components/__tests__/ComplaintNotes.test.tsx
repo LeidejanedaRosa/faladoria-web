@@ -9,7 +9,8 @@ import {
 } from '@/test/mockFetch'
 import { createQueryWrapper } from '@/test/queryClient'
 
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -89,6 +90,7 @@ const bodiesSentTo = (fetchMock: ReturnType<typeof stubApi>, path: string) =>
 const noteField = () => screen.findByRole('textbox', { name: 'Nova nota' })
 
 afterEach(() => {
+  focusManager.setFocused(undefined)
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
@@ -321,6 +323,31 @@ describe('ComplaintNotes', () => {
           )
         ).toHaveFocus()
       )
+    })
+
+    it('should leave the focus where it went after a failure, when the case changes later', async () => {
+      const user = userEvent.setup()
+      const { state } = setUp({
+        complaint: SECRET,
+        routes: { [SHARE]: () => apiErrorResponse(500) },
+      })
+
+      await user.click(
+        await screen.findByRole('checkbox', { name: /A pessoa concordou/ })
+      )
+      await user.click(screen.getByRole('button', { name: 'Liberar o nome' }))
+      await screen.findByRole('alert')
+      await user.click(await noteField())
+      state.complaint.identitySharedWithManager = true
+      act(() => {
+        focusManager.setFocused(false)
+        focusManager.setFocused(true)
+      })
+
+      expect(
+        await screen.findByRole('button', { name: 'Desfazer a liberação' })
+      ).toBeInTheDocument()
+      expect(await noteField()).toHaveFocus()
     })
   })
 })
