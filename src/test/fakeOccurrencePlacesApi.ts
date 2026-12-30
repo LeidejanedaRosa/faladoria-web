@@ -9,6 +9,10 @@ interface FakeOptions {
   places?: OccurrencePlace[]
   /** Answers every change with this error code instead of applying it. */
   failChangesWith?: { status: number; code: string }
+  /** Holds every change until it resolves: what the screen does while a save is pending. */
+  holdChanges?: Promise<unknown>
+  /** The place lists fail to load until `state.listDown` is set back to false. */
+  listDown?: boolean
 }
 
 type Body = Record<string, string | null>
@@ -22,12 +26,19 @@ const bodyOf = (init?: RequestInit) =>
  */
 export const fakeOccurrencePlacesApi = (
   fetchMock: ReturnType<typeof stubApi>,
-  { cities = [], places = [], failChangesWith }: FakeOptions = {}
+  {
+    cities = [],
+    places = [],
+    failChangesWith,
+    holdChanges,
+    listDown = false,
+  }: FakeOptions = {}
 ) => {
   // Copies of each item: an edit must not change the fixtures the next test starts from.
   const state = {
     places: places.map(item => ({ ...item })),
     sent: [] as Body[],
+    listDown,
   }
   const find = (id: string | null) => {
     const place = state.places.find(item => item.id === id)
@@ -60,6 +71,7 @@ export const fakeOccurrencePlacesApi = (
     const url = new URL(String(input))
     const query = url.searchParams
     if (init?.method === 'POST') {
+      await holdChanges
       if (failChangesWith)
         return apiErrorResponse(failChangesWith.status, failChangesWith.code)
       state.sent.push(bodyOf(init))
@@ -70,6 +82,7 @@ export const fakeOccurrencePlacesApi = (
       return jsonResponse({ serviceAreas: cities })
     }
     if (url.pathname === '/api/occurrence-places') {
+      if (state.listDown) return apiErrorResponse(500)
       const removed = query.get('status') === 'removed'
       return jsonResponse({
         occurrencePlaces: state.places.filter(

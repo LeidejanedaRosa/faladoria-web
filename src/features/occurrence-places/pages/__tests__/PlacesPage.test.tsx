@@ -6,6 +6,7 @@ import {
   UBS_VILA_PINTO,
 } from '@/test/fixtures/occurrencePlaces'
 import { ALFENAS, VARGINHA } from '@/test/fixtures/serviceAreas'
+import { holdResponses } from '@/test/holdResponses'
 import { stubApi } from '@/test/mockFetch'
 import { createQueryWrapper } from '@/test/queryClient'
 
@@ -400,5 +401,106 @@ describe('PlacesPage', () => {
     expect(
       screen.getByRole('button', { name: 'Tentar de novo' })
     ).toBeInTheDocument()
+  })
+
+  describe('while the API is slow or the list changed', () => {
+    it('keeps a new name typed while the place was being added', async () => {
+      const { hold, release } = holdResponses()
+      renderPage({ holdChanges: hold })
+      await screen.findByText('Hospital Regional')
+      await fillNewPlace('UBS Nova', 'UBS')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Adicionar local' })
+      )
+
+      const name = screen.getByRole('textbox', { name: 'Nome do local' })
+      await userEvent.clear(name)
+      await userEvent.type(name, 'UBS Seguinte')
+      release()
+
+      await waitFor(() =>
+        expect(announcement()).toHaveTextContent(
+          '“UBS Nova” foi adicionado à lista.'
+        )
+      )
+      expect(name).toHaveValue('UBS Seguinte')
+      expect(screen.getByRole('combobox', { name: 'Tipo' })).toHaveValue('ubs')
+    })
+
+    it('keeps the edit open with what was changed while saving', async () => {
+      const { hold, release } = holdResponses()
+      const state = renderPage({ holdChanges: hold })
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Editar “UBS Vila Pinto”' })
+      )
+      const form = within(
+        screen.getByRole('form', { name: 'Editando “UBS Vila Pinto”' })
+      )
+      const name = form.getByRole('textbox', { name: 'Nome do local' })
+      await userEvent.type(name, ' II')
+      await userEvent.click(form.getByRole('button', { name: 'Salvar' }))
+
+      await userEvent.type(name, 'I')
+      release()
+
+      await waitFor(() =>
+        expect(announcement()).toHaveTextContent(
+          '“UBS Vila Pinto II” foi atualizado.'
+        )
+      )
+      expect(state.sent).toHaveLength(1)
+      // Still editing (its caption now has the saved name), with the change typed after sending.
+      const stillOpen = await screen.findByRole('form', {
+        name: 'Editando “UBS Vila Pinto II”',
+      })
+      expect(
+        within(stillOpen).getByRole('textbox', { name: 'Nome do local' })
+      ).toHaveValue('UBS Vila Pinto III')
+    })
+
+    it('moves focus to the list heading when the place was removed by someone else meanwhile', async () => {
+      const state = renderPage({
+        failChangesWith: {
+          status: 409,
+          code: 'OCCURRENCE_PLACE_ALREADY_REMOVED',
+        },
+      })
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Remover “Hospital Regional”',
+        })
+      )
+      state.places.find(item => item.id === 'place_regional')!.removedAt =
+        '2026-12-29T12:00:00.000Z'
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Remover local' })
+      )
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Este local já tinha sido removido.'
+      )
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'Remover “Hospital Regional”' })
+        ).not.toBeInTheDocument()
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+      expect(listHeading()).toHaveFocus()
+    })
+
+    it('gives focus to the empty message when a retry finds no place', async () => {
+      const state = renderPage({ places: [], listDown: true })
+      const retry = await screen.findByRole('button', {
+        name: 'Tentar de novo',
+      })
+      state.listDown = false
+
+      await userEvent.click(retry)
+
+      expect(
+        await screen.findByText(/Nenhum local nesta cidade ainda/)
+      ).toHaveFocus()
+    })
   })
 })

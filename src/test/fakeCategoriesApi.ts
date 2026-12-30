@@ -8,6 +8,8 @@ interface FakeOptions {
   removed?: Category[]
   /** Answers every change with this error code instead of applying it. */
   failChangesWith?: { status: number; code: string }
+  /** Holds every change until it resolves: what the screen does while a save is pending. */
+  holdChanges?: Promise<unknown>
 }
 
 const bodyOf = (init?: RequestInit) =>
@@ -19,7 +21,7 @@ const bodyOf = (init?: RequestInit) =>
  */
 export const fakeCategoriesApi = (
   fetchMock: ReturnType<typeof stubApi>,
-  { active = [], removed = [], failChangesWith }: FakeOptions = {}
+  { active = [], removed = [], failChangesWith, holdChanges }: FakeOptions = {}
 ) => {
   // Copies of each item: a rename must not change the fixtures the next test starts from.
   const state = {
@@ -52,6 +54,7 @@ export const fakeCategoriesApi = (
   fetchMock.mockImplementation(async (input, init) => {
     const url = new URL(String(input))
     if (init?.method === 'POST') {
+      await holdChanges
       if (failChangesWith)
         return apiErrorResponse(failChangesWith.status, failChangesWith.code)
       changes[url.pathname](bodyOf(init))
