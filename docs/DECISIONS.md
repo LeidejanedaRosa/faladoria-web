@@ -6,6 +6,43 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-30 — Responsável pelo caso: assumir e passar, na aba Tratar
+
+**Contexto**: segunda fatia da aba Tratar. `POST /api/complaints/claim` (admin e assistente)
+entrega o caso a quem chama, se ninguém está com ele; `POST /api/complaints/reassign` (só a admin)
+passa o caso a uma assistente que atende a cidade dele, e ela recebe uma notificação. Não há rota
+para devolver um caso.
+
+**Decisão**:
+
+- **A aba Tratar aparece em todo caso em andamento** (`open`, `inReview`, `inProgress`,
+  `unresolved`: `ONGOING_STATUSES`), não só em `open`. Ela começa pela seção Responsável; a
+  Moderação continua embaixo, só em `open`. Em caso encerrado não há aba por enquanto (volta com
+  "Corrigir classificação").
+- **Assumir sem confirmação**, com o aviso embaixo do botão: "Depois de assumir, só a
+  administração passa o caso para outra pessoa" (decisão da Leidejane: confirmar cada clique
+  atrasa o trabalho do dia a dia).
+- **A assistente não assume o caso de uma colega**: vê com quem ele está e "fale com a
+  administração". A regra é do backend (`409 COMPLAINT_ALREADY_ASSIGNED`); a tela só não oferece.
+- **"Passar para" lista o que a API aceita**: assistentes com conta não desativada que atendem a
+  cidade do caso (a da moderação, senão a informada), comparada sem acento e sem maiúsculas,
+  menos quem já está com ele. O filtro mora em Contas (`useCaseAssignees`), dona da lista. Sem
+  ninguém: link para Equipe em nova aba ("nenhuma outra assistente" quando a única é a atual).
+- **Select controlado** (`useState`), não react-hook-form: quem recebeu o caso sai da lista, e o
+  campo não pode guardar um valor que não mostra (a lição do #140). A escolha volta a vazio depois
+  de passar.
+- **Foco**: assumir tira o botão da tela, então o foco vai para "O caso está com você"; passar
+  mantém o botão, e o resultado é anunciado numa região `role=status`.
+- **Conta desativada**: a admin lê que o caso está com uma conta desativada e deve passá-lo.
+
+**Alternativas rejeitadas**:
+
+- **Ações no Resumo, ao lado de "Responsável"**: ficariam perto da informação, mas o Resumo é só
+  leitura e as próximas fatias (situação, nota interna) também vão para Tratar.
+- **Confirmar o "Assumir"**: ver acima.
+
+---
+
 ## 2026-12-30 — Moderação na gaveta: aba Tratar, texto público começa vazio
 
 **Contexto**: primeira das 5 fatias da aba Tratar. Um caso `open` só chega ao gestor depois que a
@@ -16,7 +53,8 @@ quadro público não veem casos recusados.
 
 **Decisão**:
 
-- **Aba "Tratar" só para a equipe e só em caso `open`**, decidida quando a gaveta abre. Ela não
+- **Aba "Tratar" só para a equipe e só em caso `open`** (depois ampliada para todo caso em
+  andamento: ver "Responsável pelo caso", acima), decidida quando a gaveta abre. Ela não
   some depois da ação: mostra para onde o caso foi e recebe o foco, porque o botão apertado sumiu
   com os formulários. Se outra pessoa tratou o caso antes, diz em que situação ele está. A gaveta
   continua abrindo no Resumo, como os outros casos.

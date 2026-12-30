@@ -9,12 +9,13 @@ import { isApiError } from '@shared/lib/api'
 import { useOutletContext, useParams } from 'react-router-dom'
 
 import { ComplaintConversation } from '../components/ComplaintConversation'
-import { ComplaintModeration } from '../components/ComplaintModeration'
 import { ComplaintStatusBadge } from '../components/ComplaintStatusBadge'
+import { ComplaintTreatment } from '../components/ComplaintTreatment'
 import { ManagerSummary } from '../components/ManagerSummary'
 import { TeamSummary } from '../components/TeamSummary'
 import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
 import { MODERATION_CONTENT } from '../data/moderationContent'
+import { ONGOING_STATUSES } from '../data/statusGroups'
 import { useComplaint } from '../hooks/useComplaint'
 import { useMarkAsRead } from '../hooks/useMarkAsRead'
 import type {
@@ -63,17 +64,12 @@ const TeamTabs = ({
   const [shown, setShown] = useState(
     complaint.isUnread ? 'conversation' : 'summary'
   )
-  // Decided once: the tab stays after publishing or rejecting, to say where the case went.
-  const [isModerating] = useState(complaint.status === 'open')
-  const moderation = {
-    id: 'moderation',
+  // Decided once: the tab stays after a rejection closes the case, to say where it went.
+  const [hasTreatment] = useState(ONGOING_STATUSES.includes(complaint.status))
+  const treatment = {
+    id: 'treatment',
     label: MODERATION_CONTENT.tab,
-    content: (
-      <ComplaintModeration
-        complaint={complaint}
-        isAdmin={viewer.role === 'admin'}
-      />
-    ),
+    content: <ComplaintTreatment complaint={complaint} viewer={viewer} />,
   }
   return (
     <Tabs
@@ -97,7 +93,7 @@ const TeamTabs = ({
             />
           ),
         },
-        ...(isModerating ? [moderation] : []),
+        ...(hasTreatment ? [treatment] : []),
       ]}
     />
   )

@@ -50,3 +50,11 @@ export const groupsFor = (role: 'admin' | 'assistant' | 'manager') =>
   role === 'manager'
     ? STATUS_GROUPS.filter(group => !HIDDEN_FROM_MANAGER.includes(group.id))
     : STATUS_GROUPS
+
+/** Still being worked on (docs/API.md, 6.3): who has the case matters only while it is one of these. */
+export const ONGOING_STATUSES: readonly ComplaintStatus[] = [
+  'open',
+  'inReview',
+  'inProgress',
+  'unresolved',
+]

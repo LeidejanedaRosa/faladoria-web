@@ -1,7 +1,8 @@
+import { normalizeForSearch } from '@shared/utils/normalizeForSearch'
 import { useQuery } from '@tanstack/react-query'
 
 import { type AccountGroup, GROUP_ROLES } from '../data/accountGroups'
-import { fetchUsers, type User } from '../services/usersApi'
+import { type AssignedCity, fetchUsers, type User } from '../services/usersApi'
 
 export const USERS_QUERY_KEY = ['users'] as const
 
@@ -57,5 +58,30 @@ export const useTeamMembers = (enabled: boolean) =>
           name,
           isDeactivated: status === 'deactivated',
         }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+  })
+
+const sameCity = (a: AssignedCity, b: AssignedCity) =>
+  a.state === b.state &&
+  normalizeForSearch(a.city) === normalizeForSearch(b.city)
+
+/**
+ * The assistants a case of this city can be passed to, by name: the API accepts only an
+ * assistant who serves the city, compared without accents or capitals (`VARGINHA` is Varginha).
+ * A closed account can no longer take a case. Only the admin may read the list, and pass cases.
+ */
+export const useCaseAssignees = (city: AssignedCity, enabled: boolean) =>
+  useQuery({
+    ...usersQuery,
+    enabled,
+    select: (users: User[]): TeamMember[] =>
+      users
+        .filter(
+          user =>
+            user.role === 'assistant' &&
+            user.status !== 'deactivated' &&
+            user.assignedCities.some(served => sameCity(served, city))
+        )
+        .map(({ id, name }) => ({ id, name, isDeactivated: false }))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
   })

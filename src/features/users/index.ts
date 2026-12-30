@@ -2,6 +2,7 @@
 export {
   type TeamMember,
   useActiveAccountCounts,
+  useCaseAssignees,
   useTeamMembers,
 } from './hooks/useUsers'
 export {

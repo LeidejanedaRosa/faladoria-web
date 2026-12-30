@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   useActiveAccountCounts,
+  useCaseAssignees,
   USERS_QUERY_KEY,
   useTeamMembers,
   useUser,
@@ -141,6 +142,60 @@ describe('useTeamMembers', () => {
     renderHook(() => useTeamMembers(false), { wrapper: createQueryWrapper() })
 
     await new Promise(resolve => setTimeout(resolve, 50))
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('useCaseAssignees', () => {
+  const VARGINHA = { city: 'VARGINHA', state: 'MG' }
+
+  it('lists only active assistants who serve the case city, by name and whatever the spelling', async () => {
+    const LUANA = buildUser({ id: 'usr_luana', name: 'Luana Prado' })
+    const RITA = buildUser({
+      id: 'usr_rita',
+      name: 'Rita Moraes',
+      status: 'deactivated',
+    })
+    const JOAO = buildUser({
+      id: 'usr_joao',
+      name: 'João Lima',
+      assignedCities: [{ city: 'Alfenas', state: 'MG' }],
+    })
+    const OTHER_STATE = buildUser({
+      id: 'usr_sp',
+      name: 'Sara Pinto',
+      assignedCities: [{ city: 'Varginha', state: 'SP' }],
+    })
+    const NEW = buildUser({
+      id: 'usr_new',
+      name: 'Nina Reis',
+      status: 'pendingFirstAccess',
+    })
+    fakeUsersApi(stubApi(), {
+      users: [LUANA, RITA, JOAO, OTHER_STATE, NEW, ANA, CARLA, BRUNO],
+    })
+
+    const { result } = renderHook(() => useCaseAssignees(VARGINHA, true), {
+      wrapper: createQueryWrapper(),
+    })
+
+    // No admin (the API takes only assistants), no manager, no closed account, no other city.
+    await waitFor(() =>
+      expect(result.current.data?.map(person => person.name)).toEqual([
+        'Ana Souza',
+        'Luana Prado',
+        'Nina Reis',
+      ])
+    )
+  })
+
+  it('asks for nothing when the viewer may not read the accounts', () => {
+    const fetchMock = stubApi()
+
+    renderHook(() => useCaseAssignees(VARGINHA, false), {
+      wrapper: createQueryWrapper(),
+    })
+
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
