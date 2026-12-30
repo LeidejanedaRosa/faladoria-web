@@ -32,6 +32,7 @@ export const useReassignForm = ({
   const choose = (id: string) => {
     setChosen(id)
     setFieldError('')
+    if (!reassign.isPending) reassign.reset()
   }
 
   const fail = (message: string) => {

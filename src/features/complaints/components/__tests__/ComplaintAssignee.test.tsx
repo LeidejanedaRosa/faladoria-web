@@ -297,6 +297,25 @@ describe('ComplaintAssignee', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
+    it('should clear a failed pass once the admin chooses again', async () => {
+      const user = userEvent.setup()
+      setUp({
+        viewer: ADMIN,
+        routes: { [REASSIGN]: () => apiErrorResponse(500) },
+      })
+
+      await passTo(user, LUANA.name)
+      const field = screen.getByLabelText('Passar para')
+      await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'))
+
+      await user.selectOptions(field, ANA.name)
+
+      expect(field).not.toHaveAttribute('aria-invalid', 'true')
+      expect(
+        screen.queryByText('Não foi possível concluir agora. Tente de novo.')
+      ).not.toBeInTheDocument()
+    })
+
     it('should point to the team when nobody serves the city, in a new tab', async () => {
       setUp({ viewer: ADMIN, users: [JOAO, CARLA] })
 
