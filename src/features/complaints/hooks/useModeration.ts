@@ -28,3 +28,5 @@ export const useModeration = (complaintId: string) => {
   })
   return { publish, reject }
 }
+
+export type Moderation = ReturnType<typeof useModeration>

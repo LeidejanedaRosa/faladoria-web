@@ -6,6 +6,7 @@ import {
 } from '@shared/components/ui'
 
 import { cityLabel, MODERATION_CONTENT } from '../../data/moderationContent'
+import type { Moderation } from '../../hooks/useModeration'
 import { usePublishForm } from '../../hooks/usePublishForm'
 import type { ComplaintDetail, ServedCity } from '../../services/complaintsApi'
 import { CaseChoiceFields } from './CaseChoiceFields'
@@ -17,7 +18,7 @@ interface PublishFormProps {
   cities: readonly ServedCity[]
   isAdmin: boolean
   onCitiesStale: () => void
-  onPublished: (message: string) => void
+  publish: Moderation['publish']
 }
 
 /** The text the manager and the public board get, and where the case belongs. */

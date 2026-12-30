@@ -5,7 +5,7 @@ import { Button, ConfirmDialog, TextAreaField } from '@shared/components/ui'
 import { useForm } from 'react-hook-form'
 
 import { MODERATION_CONTENT } from '../../data/moderationContent'
-import { useModeration } from '../../hooks/useModeration'
+import type { Moderation } from '../../hooks/useModeration'
 import {
   rejectSchema,
   type RejectValues,
@@ -15,12 +15,11 @@ import { moderationErrorMessage } from '../../utils/moderationErrorMessage'
 const { reject: content } = MODERATION_CONTENT
 
 interface RejectFormProps {
-  complaintId: string
-  onRejected: (message: string) => void
+  reject: Moderation['reject']
 }
 
 /** Turning a case down cannot be undone, so it asks first. */
-export const RejectForm = ({ complaintId, onRejected }: RejectFormProps) => {
+export const RejectForm = ({ reject }: RejectFormProps) => {
   const {
     register,
     handleSubmit,
@@ -30,13 +29,9 @@ export const RejectForm = ({ complaintId, onRejected }: RejectFormProps) => {
     resolver: zodResolver(rejectSchema),
     defaultValues: { reason: '' },
   })
-  const { reject } = useModeration(complaintId)
   const [isAsking, setIsAsking] = useState(false)
 
-  const confirm = () =>
-    reject.mutate(getValues('reason').trim(), {
-      onSuccess: () => onRejected(content.rejected),
-    })
+  const confirm = () => reject.mutate(getValues('reason').trim())
 
   return (
     <form

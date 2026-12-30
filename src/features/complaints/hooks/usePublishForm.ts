@@ -3,7 +3,6 @@ import { useOccurrencePlaces } from '@features/occurrence-places'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 
-import { MODERATION_CONTENT } from '../data/moderationContent'
 import { publishSchema, type PublishValues } from '../schemas/moderationSchemas'
 import type { ComplaintDetail, ServedCity } from '../services/complaintsApi'
 import { cityKeyOf, cityOfKey, servedCityOf } from '../utils/cityKey'
@@ -11,7 +10,7 @@ import {
   fieldOfModerationError,
   moderationErrorMessage,
 } from '../utils/moderationErrorMessage'
-import { useModeration } from './useModeration'
+import type { Moderation } from './useModeration'
 
 const NO_CITY: ServedCity = { city: '', state: '' }
 
@@ -19,7 +18,7 @@ interface PublishFormOptions {
   complaint: ComplaintDetail
   cities: readonly ServedCity[]
   onCitiesStale: () => void
-  onPublished: (message: string) => void
+  publish: Moderation['publish']
 }
 
 /**
@@ -31,7 +30,7 @@ export const usePublishForm = ({
   complaint,
   cities,
   onCitiesStale,
-  onPublished,
+  publish,
 }: PublishFormOptions) => {
   const informed = servedCityOf(cities, complaint.informedLocation)
   const form = useForm<PublishValues>({
@@ -47,7 +46,6 @@ export const usePublishForm = ({
   const city = cityOfKey(cities, form.watch('cityKey'))
   const categories = useCategories('active')
   const places = useOccurrencePlaces(city ?? NO_CITY, 'active', Boolean(city))
-  const { publish } = useModeration(complaint.id)
 
   // A list changed after the form loaded it: fetch it again and point at the field.
   const refetchListOf: Record<
@@ -67,7 +65,6 @@ export const usePublishForm = ({
     publish.mutate(
       { ...values, city: chosen.city, state: chosen.state },
       {
-        onSuccess: () => onPublished(MODERATION_CONTENT.publish.published),
         onError: error => {
           const field = fieldOfModerationError(error)
           if (!field) return

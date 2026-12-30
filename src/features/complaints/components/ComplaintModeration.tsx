@@ -1,9 +1,10 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 
 import { LoadError } from '@shared/components/ui'
 
 import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
 import { MODERATION_CONTENT } from '../data/moderationContent'
+import { type Moderation, useModeration } from '../hooks/useModeration'
 import { useServedCities } from '../hooks/useServedCities'
 import type { ComplaintDetail } from '../services/complaintsApi'
 import { PublishForm } from './forms/PublishForm'
@@ -32,7 +33,7 @@ const Outcome = ({ message }: { message: string }) => {
 }
 
 const PublishSection = (
-  props: ComplaintModerationProps & { onPublished: (message: string) => void }
+  props: ComplaintModerationProps & { publish: Moderation['publish'] }
 ) => {
   const cities = useServedCities()
   if (cities.isPending) {
@@ -81,10 +82,14 @@ export const ComplaintModeration = ({
   complaint,
   isAdmin,
 }: ComplaintModerationProps) => {
-  const [outcome, setOutcome] = useState<string>()
+  // Here, and not in the forms: the case reloads as soon as it is done, which takes the forms
+  // away, and a result kept in them would be lost with them.
+  const { publish, reject } = useModeration(complaint.id)
 
-  if (outcome) return <Outcome message={outcome} />
-  if (complaint.status !== 'open') {
+  if (publish.isSuccess) return <Outcome message={content.publish.published} />
+  if (reject.isSuccess) return <Outcome message={content.reject.rejected} />
+  const isActing = publish.isPending || reject.isPending
+  if (complaint.status !== 'open' && !isActing) {
     return (
       <Outcome
         message={content.alreadyHandled(
@@ -111,7 +116,7 @@ export const ComplaintModeration = ({
         <PublishSection
           complaint={complaint}
           isAdmin={isAdmin}
-          onPublished={setOutcome}
+          publish={publish}
         />
       </Section>
       <Section
@@ -122,7 +127,7 @@ export const ComplaintModeration = ({
         <p className='mb-4 text-base text-slate-700 lg:text-sm'>
           {content.reject.explain}
         </p>
-        <RejectForm complaintId={complaint.id} onRejected={setOutcome} />
+        <RejectForm reject={reject} />
       </Section>
     </div>
   )

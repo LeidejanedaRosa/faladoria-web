@@ -8,16 +8,19 @@ import {
 import {
   apiErrorResponse,
   calledPaths,
+  deferredResponse,
   jsonResponse,
   routeApi,
   stubApi,
 } from '@/test/mockFetch'
-import { renderWithQueryClient } from '@/test/queryClient'
+import { createQueryWrapper, renderWithQueryClient } from '@/test/queryClient'
 
-import { screen, waitFor, within } from '@testing-library/react'
+import { useQuery } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { useComplaint } from '../../hooks/useComplaint'
 import type { ComplaintDetail } from '../../services/complaintsApi'
 import { ComplaintModeration } from '../ComplaintModeration'
 
@@ -390,6 +393,76 @@ describe('ComplaintModeration', () => {
           /Outra pessoa mexeu neste caso ao mesmo tempo/
         )
       ).toBeInTheDocument()
+    })
+  })
+
+  describe('the result, as the drawer reloads the case', () => {
+    /** The drawer around the tab: the case comes from its query, and the folder counts (another
+     * query under the same prefix) answer only when the test lets them. */
+    const DrawerLike = () => {
+      const { data } = useComplaint(OPEN_CASE.id)
+      useQuery({
+        queryKey: ['complaints', 'counts'],
+        queryFn: () => countsAnswer(),
+      })
+      return data ? <ComplaintModeration complaint={data} isAdmin /> : null
+    }
+    let countsAnswer: () => Promise<unknown> = () => Promise.resolve({})
+
+    const setUpDrawer = (after: ComplaintDetail['status']) => {
+      let status: ComplaintDetail['status'] = 'open'
+      const late = deferredResponse()
+      let counted = 0
+      countsAnswer = () =>
+        counted++ === 0 ? Promise.resolve({}) : late.promise.then(r => r.json())
+      setUp({
+        [`/api/complaints/${OPEN_CASE.id}`]: () =>
+          jsonResponse({ ...OPEN_CASE, status }),
+        [APPROVE]: () => {
+          status = after
+          return new Response(null, { status: 204 })
+        },
+        [REJECT]: () => {
+          status = after
+          return new Response(null, { status: 204 })
+        },
+      })
+      render(<DrawerLike />, { wrapper: createQueryWrapper() })
+      return () => late.release(jsonResponse({}))
+    }
+
+    it('should say the case was rejected, not that someone else handled it', async () => {
+      const user = userEvent.setup()
+      const releaseCounts = setUpDrawer('rejected')
+
+      await user.type(
+        await screen.findByLabelText('Justificativa'),
+        'Não é do SUS'
+      )
+      await user.click(screen.getByRole('button', { name: 'Recusar caso' }))
+      await user.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Recusar',
+        })
+      )
+      releaseCounts()
+
+      expect(await screen.findByText(/Caso recusado/)).toHaveFocus()
+      expect(screen.queryByText(/já foi tratado/)).not.toBeInTheDocument()
+    })
+
+    it('should say the case was published, not that someone else handled it', async () => {
+      const user = userEvent.setup()
+      const releaseCounts = setUpDrawer('inReview')
+
+      await fillTexts(user)
+      await choose(user, 'Classificação', MEDICINE.name)
+      await choose(user, 'Local', 'UBS Vila Pinto · UBS')
+      await user.click(screen.getByRole('button', { name: 'Publicar caso' }))
+      releaseCounts()
+
+      expect(await screen.findByText(/Caso publicado/)).toHaveFocus()
+      expect(screen.queryByText(/já foi tratado/)).not.toBeInTheDocument()
     })
   })
 
