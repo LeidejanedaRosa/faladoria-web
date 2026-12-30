@@ -43,6 +43,8 @@ export const STATUS_CHANGE_CONTENT = {
     'O quadro público mostra o texto padrão, e a sua mensagem ficou para a equipe.',
   notYours:
     'Só quem está com o caso muda a situação. Assuma o caso para poder mudar.',
+  yourMessage: 'O que você escreveu (para copiar, se ainda servir)',
+  yourNote: 'A sua nota interna',
   colleagueHasIt: 'Só quem está com o caso muda a situação.',
   /** What the board shows for a manager's change on a case in secrecy (docs/API.md, 7.3). */
   standardTexts: {

@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
 import { STATUS_CHANGE_CONTENT as content } from '../data/statusChangeContent'
 import { NEXT_STATUSES } from '../data/statusGroups'
@@ -7,10 +9,12 @@ import {
 } from '../hooks/useStatusChange'
 import type {
   ComplaintDetail,
+  ComplaintStatus,
   ComplaintViewer,
 } from '../services/complaintsApi'
 import { ActionOutcome } from './ActionOutcome'
 import { StatusChangeForm } from './forms/StatusChangeForm'
+import { RefusedChange } from './RefusedChange'
 
 interface ComplaintStatusChangeProps {
   complaint: ComplaintDetail
@@ -34,6 +38,24 @@ const outcomeOf = (mutation: StatusChangeMutation, isSecret: boolean) =>
       }`
     : ''
 
+/** Where the case is, and the form, or why this person cannot change it. */
+const CurrentStatus = ({
+  status,
+  blocked,
+  form,
+}: {
+  status: ComplaintStatus
+  blocked: string | undefined
+  form: ReactNode
+}) => (
+  <>
+    <p className='text-base text-slate-800'>
+      {content.now} <strong>{statuses[status]}</strong>
+    </p>
+    {blocked ? <p className='text-sm text-slate-600'>{blocked}</p> : form}
+  </>
+)
+
 /** Move a published case on. Here, and not in the form: a final status takes the form away, and
  * the result kept in it would go with it. */
 export const ComplaintStatusChange = (props: ComplaintStatusChangeProps) => {
@@ -42,7 +64,10 @@ export const ComplaintStatusChange = (props: ComplaintStatusChangeProps) => {
   const options = NEXT_STATUSES[complaint.status]
   const isSecret = complaint.publicMessageHandling === 'replacedByStandardText'
   const blocked = blockedText(props)
-  if (!mutation.isSuccess && options.length === 0) return null
+  // A refusal that came back with the case moved on: the form is gone, so it is said here.
+  const isRefused =
+    mutation.isError && (options.length === 0 || Boolean(blocked))
+  if (!mutation.isSuccess && !isRefused && options.length === 0) return null
 
   return (
     <section
@@ -62,19 +87,20 @@ export const ComplaintStatusChange = (props: ComplaintStatusChangeProps) => {
           message={outcomeOf(mutation, isSecret)}
         />
       )}
+      {isRefused && (
+        <RefusedChange key={mutation.submittedAt} mutation={mutation} />
+      )}
       {options.length > 0 && (
-        <p className='text-base text-slate-800'>
-          {content.now} <strong>{statuses[complaint.status]}</strong>
-        </p>
-      )}
-      {options.length > 0 && blocked && (
-        <p className='text-sm text-slate-600'>{blocked}</p>
-      )}
-      {options.length > 0 && !blocked && (
-        <StatusChangeForm
-          options={options}
-          mutation={mutation}
-          isSecret={isSecret}
+        <CurrentStatus
+          status={complaint.status}
+          blocked={blocked}
+          form={
+            <StatusChangeForm
+              options={options}
+              mutation={mutation}
+              isSecret={isSecret}
+            />
+          }
         />
       )}
     </section>

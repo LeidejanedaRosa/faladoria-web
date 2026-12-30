@@ -343,6 +343,57 @@ describe('ComplaintStatusChange', () => {
       expect(messageField()).toHaveValue('Consulta marcada na UBS.')
     })
 
+    it('should explain a refusal that comes back with the case resolved, and keep the text to copy', async () => {
+      const user = userEvent.setup()
+      const { state } = setUp({
+        routes: {
+          [UNRESOLVED]: () => {
+            state.complaint.status = 'resolved'
+            return apiErrorResponse(409, 'INVALID_COMPLAINT_TRANSITION')
+          },
+        },
+      })
+
+      await fillAndSubmit(user, /^Sem solução/, 'Gestor não respondeu.')
+
+      expect(
+        await screen.findByText(/Outra pessoa já mudou a situação deste caso/)
+      ).toHaveFocus()
+      expect(screen.getByText('Gestor não respondeu.')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Mudar a situação' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('should explain a refusal to an assistant who no longer has the case', async () => {
+      const user = userEvent.setup()
+      const { state } = setUp({
+        viewer: ASSISTANT,
+        complaint: {
+          ...IN_PROGRESS,
+          assignedTo: ANA.id,
+          assignedToName: ANA.name,
+        },
+        routes: {
+          [UNRESOLVED]: () => {
+            Object.assign(state.complaint, {
+              assignedTo: 'usr_luana',
+              assignedToName: 'Luana Prado',
+            })
+            return apiErrorResponse(403, 'COMPLAINT_NOT_ASSIGNED_TO_YOU')
+          },
+        },
+      })
+
+      await fillAndSubmit(user, /^Sem solução/, 'Gestor não respondeu.')
+
+      expect(
+        await screen.findByText(/O caso não está mais com você/)
+      ).toHaveFocus()
+      expect(screen.getByText('Gestor não respondeu.')).toBeInTheDocument()
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    })
+
     it('should not send a status the screen no longer offers', async () => {
       const user = userEvent.setup()
       const { fetchMock, state } = setUp()
