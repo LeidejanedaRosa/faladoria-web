@@ -26,6 +26,11 @@ classificação ou o local podem sumir da lista quando ela é buscada de novo (p
 para a janela). No envio, `vanishedChoices` confere as três escolhas contra as listas atuais e pede
 de novo a que sumiu, sem chamar a API. Antes, uma cidade que sumiu fazia "Publicar" não fazer nada.
 
+**Também num select controlado** (Responsável, "Passar para"): depois de passar o caso, quem o
+recebeu sai da lista e o select mostra vazio, mas o estado ainda guarda o id dela. O teste que
+olhava `toHaveValue('')` passava sem o `setChosen('')`. O defeito só aparece quando ela volta à
+lista (outra admin devolve o caso): o select voltaria com ela escolhida. O teste reproduz isso.
+
 **Pegadinha no teste**: o react-hook-form sincroniza o valor no `blur`. Se o foco está num desses
 selects quando a opção some, o clique em "Publicar" tira o foco dele e o valor vazio chega ao
 formulário: o teste passa até sem a correção. Para reproduzir o defeito, o foco tem que estar em
