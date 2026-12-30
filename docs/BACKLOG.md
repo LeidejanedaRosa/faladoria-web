@@ -36,6 +36,11 @@ Nenhuma no momento.
     com "Encerradas" aberta, depois de pé. Conserto: um `ResizeObserver` na barra, que o jsdom não
     tem (o teste precisa simular). Raro, e a pessoa ainda chega lá arrastando ou pelas setas.
 
+- **Campos obrigatórios nos outros formulários do painel** (achado do CodeRabbit no #140, a11y).
+  A Moderação marca os campos com `aria-required`; login, troca de senha, contas, cidades,
+  classificações e locais ainda não. Revisar todos de uma vez, numa branch `fix/` própria
+  (WCAG 3.3.2).
+
 - **CSP do painel com o domínio dos anexos** (junto com a configuração do Nginx no Coolify). Os
   anexos carregam direto do R2 (DECISIONS, 2026-12-29, anexos). Uma CSP sem o domínio dele em
   `img-src` e `media-src` faz as imagens, os áudios e os vídeos pararem de abrir em produção.

@@ -32,6 +32,11 @@ quadro público não veem casos recusados.
 - **Classificações e Locais ganharam `index.ts`** (`useCategories`, `useOccurrencePlaces`,
   `PLACE_TYPE_LABELS`), para Reclamações usar as listas sem entrar nas pastas deles.
   `useOccurrencePlaces` ganhou `enabled`: sem cidade escolhida não há o que pedir.
+- **O resultado mora na aba, não nos formulários**: ela guarda as mutações e mostra o resultado
+  pelo `isSuccess`. O caso recarregado tira os formulários da tela, e um resultado guardado neles
+  se perderia (TROUBLESHOOTING, "O callback do `mutate()` não roda").
+- **Todos os campos com `aria-required`**: o leitor de tela anuncia que são obrigatórios antes do
+  envio (WCAG 3.3.2).
 - **Só a recusa pede confirmação**: ela não tem volta. Uma publicação errada a admin corrige depois
   (fatia "Corrigir classificação").
 - **Lista que mudou no meio**: os erros `400` de classificação, cidade ou local marcam o campo,
