@@ -71,15 +71,17 @@ src/
 │   │   ├── pages/         # CategoriesPage, CategoriesRoute (RequireRole + page, one lazy chunk)
 │   │   ├── schemas/       # categoryNameSchema
 │   │   ├── services/      # /api/complaint-categories/*
-│   │   └── utils/         # categoryErrorMessage
+│   │   ├── utils/         # categoryErrorMessage
+│   │   └── index.ts       # Public API for other features (useCategories, Category)
 │   ├── occurrence-places/ # Places of care per served city (/dashboard/locais?estado=&cidade=, admin only): add, edit, remove, reactivate
 │   │   ├── components/    # CityPlaces (one city's add form + list, remounted per city), list, row, remove dialog; forms/ (add, edit, PlaceFields: name, type, neighborhood)
 │   │   ├── data/          # placesContent (cityLabel, PLACE_TYPE_LABELS, length limits)
-│   │   ├── hooks/         # useOccurrencePlaces (by city and status), mutations, usePlaceActions, useSelectedCity (city in the address, first served city otherwise)
+│   │   ├── hooks/         # useOccurrencePlaces (by city and status, can wait for a city), mutations, usePlaceActions, useSelectedCity (city in the address, first served city otherwise)
 │   │   ├── pages/         # PlacesPage (served cities → city picker), PlacesRoute (RequireRole + page, one lazy chunk)
 │   │   ├── schemas/       # placeDetailsSchema (type starts as '')
 │   │   ├── services/      # /api/occurrence-places/* (PLACE_TYPES)
-│   │   └── utils/         # placeErrorMessage
+│   │   ├── utils/         # placeErrorMessage
+│   │   └── index.ts       # Public API for other features (useOccurrencePlaces, PLACE_TYPE_LABELS, OccurrencePlace)
 │   ├── service-areas/     # Served cities (/dashboard/cidades, admin only)
 │   │   ├── components/    # list, row, remove dialog; forms/ (add, edit, CityFields: state + IBGE city)
 │   │   ├── data/          # serviceAreasContent, brazilianStates
@@ -105,18 +107,19 @@ src/
 │   │   ├── utils/         # describeAction (text + outcome, target names), groupByDay (Brasília time)
 │   │   ├── useStaffActions.ts  # Infinite query by cursor
 │   │   └── index.ts       # Public API (ActionHistory, TargetNames): the caller hands in the names of accounts and cities
-│   ├── complaints/        # Complaints file on the panel home: one folder tab per status group, the filters (place and assignee, in the address), the open folder's list (GET /api/complaints), and a case's drawer (/dashboard/reclamacoes/:complaintId) with Resumo and Conversa tabs (messages and attachments)
-│   │   ├── components/    # ComplaintFile (tabs + panel; gets the viewer and counts as props), ComplaintFilters (state → city → assignee; behind a toggle on the phone), StatusTabs (folder tabs, scroll to the open one), ComplaintList, ComplaintItem, ComplaintStatusBadge, TeamSummary / ManagerSummary (drawer), DetailList, ComplaintConversation (thread + reply, keeps the draft), ConversationThread, ConversationAttachment (opens a file on the click: image, audio, video in the bubble, document download), ConversationReply (24h WhatsApp window)
-│   │   ├── data/          # complaintsContent, statusGroups (which statuses each folder holds; the manager's folders), complaintRoutes
-│   │   ├── hooks/         # useComplaints (cursor pages per folder), useComplaint (one case), useStatusTab (?situacao= in the address), useComplaintFilters (?estado=&cidade=&responsavel=, options per role) and useComplaintListFilter (the same filter for the folder counts), useMarkAsRead (POST /read with seenUntil once the news is on screen), useSendMessage, useSendInvite, useOpenAttachment (a fresh link on each click), useInviteFlow (invite + outcome), useFocusRescue (focus to the reply area when a reload removes the pressed control)
+│   ├── complaints/        # Complaints file on the panel home: one folder tab per status group, the filters (place and assignee, in the address), the open folder's list (GET /api/complaints), and a case's drawer (/dashboard/reclamacoes/:complaintId) with Resumo and Conversa tabs (messages and attachments), and Tratar for the team on an open case (publish or reject)
+│   │   ├── components/    # ComplaintFile (tabs + panel; gets the viewer and counts as props), ComplaintFilters (state → city → assignee; behind a toggle on the phone), StatusTabs (folder tabs, scroll to the open one), ComplaintList, ComplaintItem, ComplaintStatusBadge, TeamSummary / ManagerSummary (drawer), DetailList, ComplaintConversation (thread + reply, keeps the draft), ConversationThread, ConversationAttachment (opens a file on the click: image, audio, video in the bubble, document download), ConversationReply (24h WhatsApp window), ComplaintModeration (Tratar tab: publish and reject, then where the case went); forms/ (PublishForm, CaseChoiceFields: city, classification and place from the admin's lists; RejectForm, asks first)
+│   │   ├── data/          # complaintsContent, moderationContent (texts and API limits), statusGroups (which statuses each folder holds; the manager's folders), complaintRoutes
+│   │   ├── hooks/         # useComplaints (cursor pages per folder), useComplaint (one case), useStatusTab (?situacao= in the address), useComplaintFilters (?estado=&cidade=&responsavel=, options per role) and useComplaintListFilter (the same filter for the folder counts), useMarkAsRead (POST /read with seenUntil once the news is on screen), useSendMessage, useSendInvite, useOpenAttachment (a fresh link on each click), useInviteFlow (invite + outcome), useFocusRescue (focus to the reply area when a reload removes the pressed control), useServedCities (public route), useModeration (approve, reject), usePublishForm (city from the informed one, texts start empty)
+│   │   ├── schemas/       # moderationSchemas (publish, reject)
 │   │   ├── pages/         # ComplaintDrawerPage (lazy chunk, child route of the panel home)
-│   │   ├── services/      # /api/complaints, /api/complaints/:id, /api/complaints/read, /api/complaints/messages, /api/complaints/invite, /api/complaints/attachments/access
-│   │   ├── utils/         # complaintFilters (valid values, filter → API query), describeComplaint (title, place, assignee), formatReceivedAt (Brasília time), formatPhone, conversationOf (WhatsApp entries, the complaint first), sendErrorMessage, inviteErrorMessage, attachmentLink (https only, error text)
+│   │   ├── services/      # /api/complaints, /api/complaints/:id, /api/complaints/read, /api/complaints/messages, /api/complaints/invite, /api/complaints/attachments/access, /api/complaints/{approve,reject}, /api/public/service-areas
+│   │   ├── utils/         # complaintFilters (valid values, filter → API query), describeComplaint (title, place, assignee), formatReceivedAt (Brasília time), formatPhone, conversationOf (WhatsApp entries, the complaint first), sendErrorMessage, inviteErrorMessage, attachmentLink (https only, error text), cityKey (state/city select value, served city of the informed one), moderationErrorMessage
 │   │   └── index.ts       # Public API (ComplaintFile, useComplaintListFilter)
 │   └── notifications/     # future: one feature per API domain
 └── shared/
     ├── components/
-    │   ├── ui/            # Reusable UI (icons, AccessibleLink, WhatsAppCTA, Button, TextField, PasswordField, SelectField, Combobox, ConfirmDialog, Drawer, Tabs (badge, default tab, onSelect), FormAlert, StatusMessage (can be screen-reader only), LoadError, LoadMore, StatusFilter (Ativas/Removidas links), EmptyList (focusable empty message), SaveCancelActions)
+    │   ├── ui/            # Reusable UI (icons, AccessibleLink, WhatsAppCTA, Button, TextField, TextAreaField, PasswordField, SelectField (hint can hold a link), Combobox, ConfirmDialog, Drawer, Tabs (badge, default tab, onSelect), FormAlert, StatusMessage (can be screen-reader only), LoadError, LoadMore, StatusFilter (Ativas/Removidas links), EmptyList (focusable empty message), SaveCancelActions)
     │   ├── layout/        # Header, Footer, Container, PageShell
     │   ├── error/         # ErrorBoundary, SectionErrorFallback
     │   └── seo/           # JsonLdScript, BreadcrumbSchema

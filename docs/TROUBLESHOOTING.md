@@ -4,6 +4,25 @@ Log de erros, conflitos e comportamentos inesperados encontrados durante o desen
 
 ---
 
+## O select mostra vazio, mas o formulário ainda guarda a opção que sumiu
+
+**Data**: 2026-12-30
+
+**Sintoma**: na Moderação, trocar a cidade deixava o select do Local vazio na tela. O teste que
+olhava só a tela passava mesmo sem o código que limpa o local; a prova reversa mostrou que ele não
+provava nada.
+
+**Causa raiz**: quando as opções de um `<select>` nativo mudam e a escolhida some, o navegador passa
+a mostrar a primeira opção, mas sem evento `change`. O react-hook-form não fica sabendo e continua
+com o id do local da cidade anterior. O envio levaria um local de Varginha com a cidade Alfenas, e
+a API responderia `400 INVALID_OCCURRENCE_PLACE`.
+
+**Solução**: o `onChange` da cidade limpa o local (`setValue('occurrencePlaceId', '')`). O teste
+passou a olhar o que é **enviado**: depois de trocar a cidade, "Publicar" pede o local e não chama
+a API.
+
+---
+
 ## Uma ref para dois elementos de tipos diferentes não compila
 
 **Data**: 2026-12-30

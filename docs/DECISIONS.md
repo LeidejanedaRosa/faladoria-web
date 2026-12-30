@@ -6,6 +6,52 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2026-12-30 — Moderação na gaveta: aba Tratar, texto público começa vazio
+
+**Contexto**: primeira das 5 fatias da aba Tratar. Um caso `open` só chega ao gestor depois que a
+equipe (admin ou assistente) o publica (`POST /api/complaints/approve`, com título, relato, cidade,
+classificação e local) ou o recusa (`POST /api/complaints/reject`, com justificativa). No backend,
+a recusa só grava uma entrada `statusChange` na linha do tempo: não sai WhatsApp, e o gestor e o
+quadro público não veem casos recusados.
+
+**Decisão**:
+
+- **Aba "Tratar" só para a equipe e só em caso `open`**, decidida quando a gaveta abre. Ela não
+  some depois da ação: mostra para onde o caso foi e recebe o foco, porque o botão apertado sumiu
+  com os formulários. Se outra pessoa tratou o caso antes, diz em que situação ele está. A gaveta
+  continua abrindo no Resumo, como os outros casos.
+- **Título e relato começam vazios.** Copiar a mensagem da pessoa para o relato seria mais rápido,
+  mas ela costuma ter nome, bairro e telefone, e o relato vai para o quadro público. A mensagem
+  original fica acima dos campos, para ser reescrita.
+- **A cidade vem preenchida** com a cidade atendida que a pessoa informou, comparada sem acento e
+  sem maiúsculas (`servedCityOf`): o bot pode gravar "POCOS DE CALDAS", e o cadastro guarda "Poços
+  de Caldas". O valor do select é `estado/cidade`, porque dois estados podem ter cidades com o
+  mesmo nome.
+- **As cidades vêm de `GET /api/public/service-areas`**, como pede o `docs/API.md`. A rota da admin
+  (`/api/service-areas`) não serve à assistente.
+- **Classificações e Locais ganharam `index.ts`** (`useCategories`, `useOccurrencePlaces`,
+  `PLACE_TYPE_LABELS`), para Reclamações usar as listas sem entrar nas pastas deles.
+  `useOccurrencePlaces` ganhou `enabled`: sem cidade escolhida não há o que pedir.
+- **Só a recusa pede confirmação**: ela não tem volta. Uma publicação errada a admin corrige depois
+  (fatia "Corrigir classificação").
+- **Lista que mudou no meio**: os erros `400` de classificação, cidade ou local marcam o campo,
+  levam o foco para ele e buscam a lista de novo. Os `409` aparecem acima do formulário, e o caso
+  é buscado de novo em qualquer resposta.
+- **Lista vazia**: a admin recebe o link para Configurações em nova aba, para não perder o que já
+  digitou; a assistente, que não edita listas, recebe "Peça à administração para cadastrar".
+- **`TextAreaField` em `shared/components/ui`**, o par do `TextField` para texto longo. A dica do
+  `SelectField` aceita conteúdo com link ou botão (`ReactNode`).
+
+**Alternativas rejeitadas**:
+
+- **Relato preenchido com a mensagem da pessoa**: o risco de publicar um nome por descuido é maior
+  que o ganho de tempo.
+- **Abrir a gaveta direto em Tratar num caso em aberto**: o Resumo mostra o telefone e o aviso de
+  nome não liberado, que vale ver antes de escrever (decisão da Leidejane).
+- **Esconder a aba assim que a situação muda**: a aba aberta sumiria com o foco dentro dela.
+
+---
+
 ## 2026-12-30 — As três listas de Configurações: hooks em comum e o que a resposta não apaga
 
 **Contexto**: Cidades, Classificações e Locais repetiam linha a linha o embrulho das mutações e o
