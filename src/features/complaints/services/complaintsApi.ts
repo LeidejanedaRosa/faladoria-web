@@ -246,3 +246,23 @@ export const changeComplaintStatus = (
     method: 'POST',
     body: { complaintId, publicMessage, internalNote },
   })
+
+/** A note for the team only: never sent to the person, never seen by the manager (7.4). */
+export const addInternalNote = (complaintId: string, text: string) =>
+  apiRequest<void>('/api/complaints/notes', {
+    method: 'POST',
+    body: { complaintId, text },
+  })
+
+/** The manager may see the name of a person who asked for secrecy: she agreed (7.5). */
+export const shareIdentity = (complaintId: string) =>
+  apiRequest<void>('/api/complaints/share-identity', {
+    method: 'POST',
+    body: { complaintId, consentConfirmed: true },
+  })
+
+export const revokeIdentitySharing = (complaintId: string) =>
+  apiRequest<void>('/api/complaints/revoke-identity-sharing', {
+    method: 'POST',
+    body: { complaintId },
+  })

@@ -7,7 +7,9 @@ import type {
 } from '../services/complaintsApi'
 import { ComplaintAssignee } from './ComplaintAssignee'
 import { ComplaintModeration } from './ComplaintModeration'
+import { ComplaintNotes } from './ComplaintNotes'
 import { ComplaintStatusChange } from './ComplaintStatusChange'
+import { IdentitySharing } from './IdentitySharing'
 
 interface ComplaintTreatmentProps {
   complaint: ComplaintDetail
@@ -16,7 +18,8 @@ interface ComplaintTreatmentProps {
 
 /**
  * The "Tratar" tab. The team sees who has the case; then, on a case that opened unpublished,
- * publish or reject it, and on a published one, move it on. The manager only moves it on.
+ * publish or reject it, and on a published one, move it on; then the person's name for the
+ * manager, when she asked for secrecy, and the team's notes. The manager only moves it on.
  */
 export const ComplaintTreatment = ({
   complaint,
@@ -40,6 +43,10 @@ export const ComplaintTreatment = ({
       ) : (
         <ComplaintStatusChange complaint={complaint} viewer={viewer} />
       )}
+      {isTeam && complaint.isAnonymous && (
+        <IdentitySharing complaint={complaint} />
+      )}
+      {isTeam && <ComplaintNotes complaint={complaint} />}
     </div>
   )
 }

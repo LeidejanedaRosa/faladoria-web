@@ -237,7 +237,9 @@ describe('ComplaintStatusChange', () => {
       )
       await user.type(messageField(), 'Gestor não respondeu.')
       await user.type(
-        screen.getByRole('textbox', { name: 'Nota interna (opcional)' }),
+        screen.getByRole('textbox', {
+          name: 'Observação para o gestor (opcional)',
+        }),
         'Liguei às 14h.'
       )
       await user.click(screen.getByRole('button', { name: 'Mudar a situação' }))
@@ -345,7 +347,9 @@ describe('ComplaintStatusChange', () => {
 
       await fillAndSubmit(user, /^Sem solução/, 'Maria não foi atendida.')
       await user.type(
-        screen.getByRole('textbox', { name: 'Nota interna (opcional)' }),
+        screen.getByRole('textbox', {
+          name: 'Observação para o gestor (opcional)',
+        }),
         'Liguei às 14h.'
       )
       pending.answer(LEAK())

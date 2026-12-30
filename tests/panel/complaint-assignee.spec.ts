@@ -128,9 +128,11 @@ test.describe('Complaint assignee', () => {
       await field.selectOption({ label: 'Luana Prado' })
       await drawer.getByRole('button', { name: 'Passar caso' }).click()
 
-      await expect(drawer.getByRole('status')).toContainText(
-        'Caso passado para Luana Prado'
-      )
+      await expect(
+        drawer
+          .getByRole('status')
+          .filter({ hasText: 'Caso passado para Luana Prado' })
+      ).toBeVisible()
       await expect(
         drawer.getByText('O caso está com Luana Prado.')
       ).toBeVisible()

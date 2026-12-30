@@ -180,7 +180,9 @@ describe('ComplaintAssignee', () => {
         await screen.findByText('O caso está com Luana Prado.')
       ).toBeInTheDocument()
       expect(screen.getByText(/fale com a administração/)).toBeInTheDocument()
-      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Assumir caso' })
+      ).not.toBeInTheDocument()
       expect(calledPaths(fetchMock)).not.toContain(USERS)
     })
   })
