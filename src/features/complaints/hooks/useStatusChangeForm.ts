@@ -1,0 +1,85 @@
+import { type FormEvent, useRef, useState } from 'react'
+
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
+
+import { STATUS_CHANGE_CONTENT as content } from '../data/statusChangeContent'
+import type { StatusTarget } from '../data/statusGroups'
+import {
+  statusChangeSchema,
+  type StatusChangeValues,
+} from '../schemas/statusChangeSchema'
+import { identityLeakMessage } from '../utils/statusChangeErrorMessage'
+import type { StatusChangeMutation } from './useStatusChange'
+
+interface StatusChangeFormOptions {
+  /** What the case can move to now. */
+  options: readonly StatusTarget[]
+  mutation: StatusChangeMutation
+}
+
+/** The choice, the texts, and the confirmation that "Resolvida" asks for. */
+export const useStatusChangeForm = ({
+  options,
+  mutation,
+}: StatusChangeFormOptions) => {
+  const form = useForm<StatusChangeValues>({
+    resolver: zodResolver(statusChangeSchema),
+    defaultValues: { publicMessage: '', internalNote: '' },
+  })
+  const [asking, setAsking] = useState<StatusChangeValues>()
+  const messageRef = useRef<HTMLTextAreaElement | null>(null)
+  // Where the question sends the focus when it closes: back to the button by default, to the
+  // message when the API refused it, or the focus put there would be taken away again.
+  const returnFocusRef = useRef<HTMLElement | null>(null)
+
+  const send = (values: StatusChangeValues) =>
+    mutation.mutate(
+      { ...values, internalNote: values.internalNote || undefined },
+      {
+        onSuccess: () => {
+          setAsking(undefined)
+          form.reset()
+        },
+        onError: error => {
+          const leak = identityLeakMessage(error)
+          if (!leak) return
+          returnFocusRef.current = messageRef.current
+          setAsking(undefined)
+          form.setError(
+            'publicMessage',
+            { message: leak },
+            { shouldFocus: true }
+          )
+        },
+      }
+    )
+
+  const submit = (event: FormEvent) =>
+    void form.handleSubmit(values => {
+      // A radio that disappears fires no change: the form would still hold a status the case
+      // can no longer go to, and that the screen no longer shows.
+      if (!options.includes(values.target)) {
+        form.setError(
+          'target',
+          { message: content.errors.targetGone },
+          { shouldFocus: true }
+        )
+        return
+      }
+      mutation.reset()
+      returnFocusRef.current = null
+      if (values.target === 'resolved') setAsking(values)
+      else send(values)
+    })(event)
+
+  return {
+    form,
+    submit,
+    messageRef,
+    returnFocusRef,
+    isAsking: asking !== undefined,
+    confirm: () => asking && send(asking),
+    cancel: () => setAsking(undefined),
+  }
+}

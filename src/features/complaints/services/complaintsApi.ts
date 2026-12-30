@@ -1,5 +1,7 @@
 import { apiRequest } from '@shared/lib/api'
 
+import type { StatusTarget } from '../data/statusGroups'
+
 export type ComplaintStatus =
   | 'open'
   | 'rejected'
@@ -88,6 +90,9 @@ export interface ComplaintDetail extends ComplaintSummary {
   seenUntil?: string
   /** Team only. */
   citizenMessaging?: CitizenMessaging
+  /** Manager only: on a case in secrecy, what they write on a status change is not published,
+   * and the public board gets a standard text instead (docs/API.md, 7.3). */
+  publicMessageHandling?: 'publishedAsWritten' | 'replacedByStandardText'
 }
 
 export interface ComplaintsPage {
@@ -216,4 +221,28 @@ export const reassignComplaint = (complaintId: string, assigneeId: string) =>
   apiRequest<void>('/api/complaints/reassign', {
     method: 'POST',
     body: { complaintId, assigneeId },
+  })
+
+const STATUS_ROUTES: Record<StatusTarget, string> = {
+  inProgress: '/api/complaints/start-progress',
+  unresolved: '/api/complaints/mark-unresolved',
+  resolved: '/api/complaints/resolve',
+}
+
+export interface StatusChange {
+  target: StatusTarget
+  /** Published on the public board. */
+  publicMessage: string
+  /** For the team and the manager only; left out when blank. */
+  internalNote?: string
+}
+
+/** Moves a published case on (docs/API.md, 7.3): one route per target, the same body. */
+export const changeComplaintStatus = (
+  complaintId: string,
+  { target, publicMessage, internalNote }: StatusChange
+) =>
+  apiRequest<void>(STATUS_ROUTES[target], {
+    method: 'POST',
+    body: { complaintId, publicMessage, internalNote },
   })

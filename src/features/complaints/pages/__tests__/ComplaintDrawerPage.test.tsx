@@ -282,7 +282,13 @@ describe('ComplaintDrawerPage', () => {
       )
 
       await drawer('Falta de pediatra na UBS')
-      expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('tab', { name: /Conversa/ })
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: 'Resumo' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
       await waitFor(() => expect(calledPaths(fetchMock)).toContain(READ_PATH))
     })
   })
