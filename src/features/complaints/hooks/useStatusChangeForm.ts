@@ -1,6 +1,7 @@
 import { type FormEvent, useRef, useState } from 'react'
 
 import { zodResolver } from '@hookform/resolvers/zod'
+import { isSameDraft } from '@shared/utils/isSameDraft'
 import { useForm } from 'react-hook-form'
 
 import { STATUS_CHANGE_CONTENT as content } from '../data/statusChangeContent'
@@ -33,19 +34,24 @@ export const useStatusChangeForm = ({
   // message when the API refused it, or the focus put there would be taken away again.
   const returnFocusRef = useRef<HTMLElement | null>(null)
 
-  const send = (values: StatusChangeValues) =>
+  const send = (values: StatusChangeValues) => {
+    // The fields stay editable while it saves: an answer only touches the draft it was about.
+    const sent = form.getValues()
+    const isUnchanged = () => isSameDraft(sent, form.getValues())
     mutation.mutate(
       { ...values, internalNote: values.internalNote || undefined },
       {
         onSuccess: () => {
           setAsking(undefined)
-          form.reset()
+          if (isUnchanged()) form.reset()
+          else form.resetField('target')
         },
         onError: error => {
           const leak = identityLeakMessage(error)
           if (!leak) return
-          returnFocusRef.current = messageRef.current
           setAsking(undefined)
+          if (!isUnchanged()) return
+          returnFocusRef.current = messageRef.current
           form.setError(
             'publicMessage',
             { message: leak },
@@ -54,6 +60,7 @@ export const useStatusChangeForm = ({
         },
       }
     )
+  }
 
   const submit = (event: FormEvent) =>
     void form.handleSubmit(values => {

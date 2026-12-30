@@ -205,6 +205,29 @@ describe('ComplaintStatusChange', () => {
       ).toBe(false)
     })
 
+    it('should keep what was typed while it saved', async () => {
+      const user = userEvent.setup()
+      let answer: (response: Response) => void = () => undefined
+      const { state } = setUp({
+        routes: {
+          [UNRESOLVED]: () =>
+            new Promise<Response>(resolve => {
+              answer = resolve
+            }),
+        },
+      })
+
+      await fillAndSubmit(user, /^Sem solução/, 'Gestor não respondeu.')
+      await user.type(messageField(), ' Ligo amanhã.')
+      state.complaint.status = 'unresolved'
+      answer(new Response(null, { status: 204 }))
+
+      expect(
+        await screen.findByText(/^Situação alterada para Sem solução/)
+      ).toBeInTheDocument()
+      expect(messageField()).toHaveValue('Gestor não respondeu. Ligo amanhã.')
+    })
+
     it('should send the internal note when there is one', async () => {
       const user = userEvent.setup()
       const { fetchMock } = setUp()
