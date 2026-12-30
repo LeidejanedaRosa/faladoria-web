@@ -56,6 +56,36 @@ só o caso que é dela (`403 COMPLAINT_NOT_ASSIGNED_TO_YOU`). Num caso sigiloso,
 
 ---
 
+## 2026-12-30 — CLAUDE.md do projeto: só o que é deste repositório
+
+**Contexto**: as instruções globais do Claude (`~/.claude/CLAUDE.md`, rules de frontend e de
+testes) passaram a carregar a teoria genérica: Clean Code, SOLID, a11y, SEO, formato das
+respostas. O `CLAUDE.md` deste repositório repetia tudo isso, dizia que a documentação era em
+inglês (a de `docs/` sempre foi em português), não documentava os hooks e carregava em toda sessão
+um checklist de landing de cerca de 80 linhas, mesmo no trabalho do painel.
+
+**Decisão**:
+
+- **Fica o que é deste repositório**: a estrutura das features, as convenções de nome, a estratégia
+  de testes com o padrão de E2E, o papel de UX/UI e os 48px/16px no celular (mais rígido que os
+  44px do global). A regra do projeto fica no projeto mesmo quando o global a repete, porque o
+  `CLAUDE.md` do projeto vai junto com o `git clone` e o global não.
+- **Sai a teoria genérica**: a lista dos princípios SOLID, "testar comportamento", a lista de
+  tipos de commit (o commitlint já impõe) e o "In all responses, provide".
+- **Idioma corrigido**: português na interface, em `docs/` e na descrição de PR; inglês no resto,
+  igual ao faladoria-backend.
+- **Seção Git Hooks nova**, igual à do backend: o que cada hook roda, nunca `--no-verify`, o
+  template de PR.
+- **Checklist da landing em `docs/LANDING-CHECKLIST.md`**, traduzido, com uma linha no
+  `CLAUDE.md` apontando para ele.
+
+**Alternativas rejeitadas**:
+
+- **Manter o checklist no `CLAUDE.md`**: pesa em toda sessão do painel, que é o trabalho do MVP.
+- **Apagar o checklist**: a parte de texto e CTA não existe em nenhuma rule global e se perderia.
+
+---
+
 ## 2026-12-30 — Responsável pelo caso: assumir e passar, na aba Tratar
 
 **Contexto**: segunda fatia da aba Tratar. `POST /api/complaints/claim` (admin e assistente)
