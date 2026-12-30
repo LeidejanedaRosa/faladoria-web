@@ -50,7 +50,12 @@ export const useStatusChangeForm = ({
           const leak = identityLeakMessage(error)
           if (!leak) return
           setAsking(undefined)
-          if (!isUnchanged()) return
+          // Only the message decides: it is what the API refused. Rewritten since, the refusal
+          // is still said, for the whole form, without marking a text the API never saw.
+          if (form.getValues('publicMessage') !== sent.publicMessage) {
+            form.setError('root', { message: leak })
+            return
+          }
           returnFocusRef.current = messageRef.current
           form.setError(
             'publicMessage',

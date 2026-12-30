@@ -85,7 +85,9 @@ export const StatusChangeForm = ({
         rows={3}
         {...register('internalNote')}
       />
-      <FormAlert message={isAsking ? undefined : error} />
+      <FormAlert
+        message={isAsking ? undefined : (error ?? errors.root?.message)}
+      />
       <Button
         type='submit'
         isLoading={mutation.isPending && !isAsking}

@@ -319,6 +319,56 @@ describe('ComplaintStatusChange', () => {
     })
   })
 
+  describe('a refusal that comes back after more typing', () => {
+    const LEAK = () =>
+      jsonResponse(
+        {
+          statusCode: 400,
+          code: 'PUBLIC_MESSAGE_REVEALS_IDENTITY',
+          message: LEAK_MESSAGE,
+        },
+        400
+      )
+    const slowly = () => {
+      const pending = { answer: (_response: Response) => undefined as void }
+      const handler = () =>
+        new Promise<Response>(resolve => {
+          pending.answer = resolve
+        })
+      return { pending, handler }
+    }
+
+    it('should still mark the message when only the note changed while saving', async () => {
+      const user = userEvent.setup()
+      const { pending, handler } = slowly()
+      setUp({ routes: { [UNRESOLVED]: handler } })
+
+      await fillAndSubmit(user, /^Sem solução/, 'Maria não foi atendida.')
+      await user.type(
+        screen.getByRole('textbox', { name: 'Nota interna (opcional)' }),
+        'Liguei às 14h.'
+      )
+      pending.answer(LEAK())
+
+      expect(await screen.findByText(LEAK_MESSAGE)).toBeInTheDocument()
+      expect(messageField()).toHaveAttribute('aria-invalid', 'true')
+    })
+
+    it('should say it for the whole form when the message itself was rewritten', async () => {
+      const user = userEvent.setup()
+      const { pending, handler } = slowly()
+      setUp({ routes: { [UNRESOLVED]: handler } })
+
+      await fillAndSubmit(user, /^Sem solução/, 'Maria não foi atendida.')
+      await user.type(messageField(), ' Ligo amanhã.')
+      pending.answer(LEAK())
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(LEAK_MESSAGE)
+      expect(messageField()).not.toHaveAttribute('aria-invalid')
+      expect(messageField()).toHaveValue('Maria não foi atendida. Ligo amanhã.')
+    })
+  })
+
   describe('someone else changed the case', () => {
     it('should say so, and show the case as it is now', async () => {
       const user = userEvent.setup()
