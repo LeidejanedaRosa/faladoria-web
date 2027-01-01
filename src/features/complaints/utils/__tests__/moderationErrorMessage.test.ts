@@ -31,6 +31,13 @@ describe('moderationErrorMessage', () => {
     ).toMatch(/Outra pessoa já tratou este caso/)
   })
 
+  it('should say a correction has nothing to correct on a case never published', () => {
+    const error = apiError('COMPLAINT_NOT_PUBLISHED')
+
+    expect(moderationErrorMessage(error)).toMatch(/nunca foi publicado/)
+    expect(fieldOfModerationError(error)).toBeUndefined()
+  })
+
   it("should keep the API's message for a code it does not know", () => {
     expect(moderationErrorMessage(apiError('SOMETHING_NEW'))).toBe(
       'Mensagem da API.'
