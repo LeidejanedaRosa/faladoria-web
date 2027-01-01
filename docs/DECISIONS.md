@@ -6,6 +6,33 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2027-01-01 — Overrides para js-yaml, ws e minimatch: alertas novos em dependências de desenvolvimento
+
+**Contexto**: o `pnpm audit --audit-level high` do CI passou a falhar em todo PR, sem mudança de
+dependência: três alertas `high` foram publicados em 30 e 31/12. São eles: `js-yaml` 4.3.2 (DoS,
+GHSA-2xrw-5p2q-h55j), que vem pelo commitlint e pelo ESLint, e `ws` 8.23.2 (dois DoS,
+GHSA-8862-65x6-997w e GHSA-25qv-j4h4-x525), que vem pelo Lighthouse do `@lhci/cli`. Junto veio o
+`minimatch` 11.0.13, moderado (GHSA-x3pc-7mcg-p4r2, alerta 25 do Dependabot). `pnpm audit --prod`
+não acusa nada: nenhum deles chega ao site publicado.
+
+**Decisão**: `pnpm.overrides` com faixa fechada, como os anteriores:
+`js-yaml@>=4.0.0 <4.3.3` → `^4.3.3`, `ws@>=8.0.0 <8.23.4` → `^8.23.4`, e o override do `minimatch`,
+que já existia, passou a `minimatch@>=7.0.0 <11.0.14` → `^11.0.14`.
+
+**Alternativas rejeitadas**:
+
+- Esperar o commitlint, o ESLint e o Lighthouse adotarem as versões corrigidas: o CI ficaria
+  vermelho em todo PR até lá.
+- Baixar o gate do audit para `critical`: esconderia os próximos alertas `high`.
+
+**Raciocínio**: são correções de patch na mesma major, então o override não muda a API que os
+pacotes esperam. Lint, tipos, Prettier, commitlint, os testes unitários e o build passaram com as
+versões novas.
+
+**Ficou de fora**: 5 alertas moderados que já existiam (`semver` pelo `eslint-plugin-react` e pelo
+`eslint-plugin-unicorn`; `glob` 14 pelo plugin do Sentry, que só tem a correção completa na 15).
+O gate do CI é `high`; eles ficam para uma branch própria.
+
 ## 2026-12-30 — Nota interna e liberar o nome: na aba Tratar, só para a equipe
 
 **Contexto**: quarta fatia da aba Tratar. Uma rota de nota e duas de identidade (`docs/API.md`
