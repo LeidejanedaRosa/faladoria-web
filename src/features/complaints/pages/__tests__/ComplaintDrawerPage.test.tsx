@@ -187,8 +187,15 @@ describe('ComplaintDrawerPage', () => {
       expect(screen.getByRole('tab', { name: 'Tratar' })).toBeInTheDocument()
     })
 
-    it('has no "Tratar" on a closed case', async () => {
+    it('keeps "Tratar" on a resolved case, for the notes and the correction', async () => {
       open(buildComplaintDetail({ status: 'resolved' }))
+
+      await drawer('Falta de pediatra na UBS')
+      expect(screen.getByRole('tab', { name: 'Tratar' })).toBeInTheDocument()
+    })
+
+    it('has no "Tratar" on a rejected case: it never reached the manager', async () => {
+      open(buildComplaintDetail({ status: 'rejected' }))
 
       await drawer('Falta de pediatra na UBS')
       expect(

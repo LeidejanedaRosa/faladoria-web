@@ -6,6 +6,7 @@ import type {
   ComplaintViewer,
 } from '../services/complaintsApi'
 import { ComplaintAssignee } from './ComplaintAssignee'
+import { ComplaintCorrection } from './ComplaintCorrection'
 import { ComplaintModeration } from './ComplaintModeration'
 import { ComplaintNotes } from './ComplaintNotes'
 import { ComplaintStatusChange } from './ComplaintStatusChange'
@@ -18,8 +19,10 @@ interface ComplaintTreatmentProps {
 
 /**
  * The "Tratar" tab. The team sees who has the case; then, on a case that opened unpublished,
- * publish or reject it, and on a published one, move it on; then the person's name for the
- * manager, when she asked for secrecy, and the team's notes. The manager only moves it on.
+ * publish or reject it, and on a published one, move it on, and the admin corrects its
+ * classification; then the person's name for the manager, when she asked for secrecy, and the
+ * team's notes. A resolved case keeps only the correction and the notes. The manager only moves
+ * it on.
  */
 export const ComplaintTreatment = ({
   complaint,
@@ -27,6 +30,7 @@ export const ComplaintTreatment = ({
 }: ComplaintTreatmentProps) => {
   // Decided once: each part stays to say what it did, even after the case moved past it.
   const [startedOpen] = useState(complaint.status === 'open')
+  const [startedResolved] = useState(complaint.status === 'resolved')
   const isTeam = viewer.role !== 'manager'
   const isOngoing = ONGOING_STATUSES.includes(complaint.status)
 
@@ -43,7 +47,10 @@ export const ComplaintTreatment = ({
       ) : (
         <ComplaintStatusChange complaint={complaint} viewer={viewer} />
       )}
-      {isTeam && complaint.isAnonymous && (
+      {!startedOpen && viewer.role === 'admin' && (
+        <ComplaintCorrection complaint={complaint} />
+      )}
+      {isTeam && complaint.isAnonymous && !startedResolved && (
         <IdentitySharing complaint={complaint} />
       )}
       {isTeam && <ComplaintNotes complaint={complaint} />}

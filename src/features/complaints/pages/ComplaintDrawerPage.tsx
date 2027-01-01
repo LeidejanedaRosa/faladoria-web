@@ -50,8 +50,13 @@ const Skeleton = () => (
 
 /** Whether the case can still be worked on: decided once, so the tab stays after it is done,
  * to say what happened. */
-const useHasTreatment = (complaint: ComplaintDetail) =>
-  useState(ONGOING_STATUSES.includes(complaint.status))[0]
+/** Decided when the drawer opens. The team keeps the tab on a resolved case, for the notes and
+ * the admin's correction. */
+const useHasTreatment = (complaint: ComplaintDetail, isTeam: boolean) =>
+  useState(
+    ONGOING_STATUSES.includes(complaint.status) ||
+      (isTeam && complaint.status === 'resolved')
+  )[0]
 
 const treatmentTab = (complaint: ComplaintDetail, viewer: ComplaintViewer) => ({
   id: 'treatment',
@@ -70,7 +75,7 @@ const ManagerCase = ({
   const [shown, setShown] = useState('summary')
   // The news is in the summary: on Tratar it is hidden, and a reload must not mark it read unseen.
   useMarkAsRead(complaint, shown === 'summary')
-  const hasTreatment = useHasTreatment(complaint)
+  const hasTreatment = useHasTreatment(complaint, false)
   return (
     <Tabs
       label={content.tabsLabel}
@@ -97,7 +102,7 @@ const TeamTabs = ({
   const [shown, setShown] = useState(
     complaint.isUnread ? 'conversation' : 'summary'
   )
-  const hasTreatment = useHasTreatment(complaint)
+  const hasTreatment = useHasTreatment(complaint, true)
   return (
     <Tabs
       label={content.tabsLabel}

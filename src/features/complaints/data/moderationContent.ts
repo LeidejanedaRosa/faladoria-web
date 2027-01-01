@@ -82,6 +82,8 @@ export const MODERATION_CONTENT = {
       'Outra pessoa já tratou este caso. A tela mostra como ele está agora.',
     COMPLAINT_CHANGED:
       'Outra pessoa mexeu neste caso ao mesmo tempo. Nada foi gravado: confira e tente de novo.',
+    COMPLAINT_NOT_PUBLISHED:
+      'Este caso nunca foi publicado, então não há classificação para corrigir.',
     generic: 'Não foi possível concluir agora. Tente de novo.',
   },
 } as const

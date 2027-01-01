@@ -1,15 +1,13 @@
 import type { ReactNode } from 'react'
 
-import { LoadError } from '@shared/components/ui'
-
 import { COMPLAINTS_CONTENT } from '../data/complaintsContent'
 import { MODERATION_CONTENT } from '../data/moderationContent'
 import { type Moderation, useModeration } from '../hooks/useModeration'
-import { useServedCities } from '../hooks/useServedCities'
 import type { ComplaintDetail } from '../services/complaintsApi'
 import { ActionOutcome } from './ActionOutcome'
 import { PublishForm } from './forms/PublishForm'
 import { RejectForm } from './forms/RejectForm'
+import { ServedCitiesGate } from './ServedCitiesGate'
 
 const content = MODERATION_CONTENT
 
@@ -20,29 +18,13 @@ interface ComplaintModerationProps {
 
 const PublishSection = (
   props: ComplaintModerationProps & { publish: Moderation['publish'] }
-) => {
-  const cities = useServedCities()
-  if (cities.isPending) {
-    return <p className='text-base text-slate-600'>{content.loadingCities}</p>
-  }
-  // Only a first load that failed: a failed reload keeps its list, and the form with what was typed.
-  if (!cities.data) {
-    return (
-      <LoadError
-        message={content.citiesError}
-        isRetrying={cities.isFetching}
-        onRetry={() => void cities.refetch()}
-      />
-    )
-  }
-  return (
-    <PublishForm
-      {...props}
-      cities={cities.data}
-      onCitiesStale={() => void cities.refetch()}
-    />
-  )
-}
+) => (
+  <ServedCitiesGate>
+    {(cities, refetch) => (
+      <PublishForm {...props} cities={cities} onCitiesStale={refetch} />
+    )}
+  </ServedCitiesGate>
+)
 
 const Section = ({
   id,

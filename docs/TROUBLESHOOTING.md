@@ -40,6 +40,15 @@ selects quando a opção some, o clique em "Publicar" tira o foco dele e o valor
 formulário: o teste passa até sem a correção. Para reproduzir o defeito, o foco tem que estar em
 outro campo durante a recarga.
 
+**E ao contrário: o valor chega antes da opção** (Corrigir a classificação, 2027-01-01): o
+formulário de correção começa preenchido, com `categoryId` e `occurrencePlaceId` do caso. O select
+é montado antes de as listas chegarem, então o navegador não tem a opção e mostra "Escolha…".
+Quando a lista chega, as opções aparecem, mas ninguém devolve o valor ao campo: a tela mostra
+vazio, e o react-hook-form mandaria o id do caso. Achado pelos prints, antes de qualquer teste.
+`useChoiceInList` (em `useCurationForm`) devolve o valor ao campo quando a lista chega e o limpa
+quando a lista não o tem mais (uma classificação removida nesse meio-tempo), e a pessoa escolhe de
+novo. O teste confere o campo preenchido depois que a lista chega, e o campo vazio, com o pedido
+de escolher de novo, quando a classificação saiu da lista.
 ---
 
 ## O diálogo devolve o foco a quem o abriu e apaga o foco do erro

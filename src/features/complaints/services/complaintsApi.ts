@@ -202,6 +202,17 @@ export const approveComplaint = (
     body: { complaintId, curatedData },
   })
 
+/** Corrects a published case's curation, whole, in any status; the status stays (docs/API.md,
+ * 7.1). Sending the same curation again changes nothing. */
+export const updateCuratedData = (
+  complaintId: string,
+  curatedData: CuratedData
+) =>
+  apiRequest<void>('/api/complaints/update-curated-data', {
+    method: 'POST',
+    body: { complaintId, curatedData },
+  })
+
 /** Turns an open case down: `open` → `rejected`. The reason stays with the team. */
 export const rejectComplaint = (complaintId: string, reason: string) =>
   apiRequest<void>('/api/complaints/reject', {

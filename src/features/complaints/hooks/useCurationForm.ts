@@ -1,18 +1,29 @@
+import { useEffect } from 'react'
+
 import { useCategories } from '@features/complaint-categories'
 import { useOccurrencePlaces } from '@features/occurrence-places'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, type UseFormSetError } from 'react-hook-form'
+import type { UseMutationResult } from '@tanstack/react-query'
+import {
+  useForm,
+  type UseFormReturn,
+  type UseFormSetError,
+} from 'react-hook-form'
 
 import { MODERATION_CONTENT } from '../data/moderationContent'
 import { publishSchema, type PublishValues } from '../schemas/moderationSchemas'
-import type { ComplaintDetail, ServedCity } from '../services/complaintsApi'
+import type {
+  ComplaintDetail,
+  CuratedData,
+  ServedCity,
+} from '../services/complaintsApi'
 import { cityKeyOf, cityOfKey, servedCityOf } from '../utils/cityKey'
+import { isSameCuration } from '../utils/curationValues'
 import {
   fieldOfModerationError,
   moderationErrorMessage,
 } from '../utils/moderationErrorMessage'
 import { vanishedChoices } from '../utils/vanishedChoices'
-import type { Moderation } from './useModeration'
 
 const NO_CITY: ServedCity = { city: '', state: '' }
 
@@ -36,38 +47,71 @@ const chooseAgain = (
     )
   )
 
-interface PublishFormOptions {
+/**
+ * A select shows no value its options do not have yet, and does not take it back when they come.
+ * Once the list arrives, the value goes back in; gone from the list, it goes away, so what the
+ * screen shows is what would be sent. Leaving the select while it loads stores its empty value:
+ * an empty field falls back to the one the form started with.
+ */
+const useChoiceInList = (
+  form: UseFormReturn<PublishValues>,
+  field: 'categoryId' | 'occurrencePlaceId',
+  items: readonly { id: string }[] | undefined
+) =>
+  useEffect(() => {
+    if (!items) return
+    const value =
+      form.getValues(field) || (form.formState.defaultValues?.[field] ?? '')
+    form.setValue(field, items.some(item => item.id === value) ? value : '')
+  }, [form, field, items])
+
+/** Shown above the form: a refusal tied to a field is shown on the field instead. */
+const formErrorOf = (error: unknown) =>
+  fieldOfModerationError(error) ? undefined : moderationErrorMessage(error)
+
+/** What publishing starts from: only the city the person named, when it is served. */
+const blankValues = (informed: ServedCity | undefined): PublishValues => ({
+  title: '',
+  description: '',
+  cityKey: informed ? cityKeyOf(informed) : '',
+  categoryId: '',
+  occurrencePlaceId: '',
+})
+
+interface CurationFormOptions {
   complaint: ComplaintDetail
   cities: readonly ServedCity[]
   onCitiesStale: () => void
-  publish: Moderation['publish']
+  save: UseMutationResult<void, Error, CuratedData>
+  /** A correction starts from the curation already published; nothing sent when it is kept. */
+  initial?: PublishValues
+  onUnchanged?: () => void
 }
 
 /**
- * The publish form's state: the lists it chooses from, and what a refusal means. The city starts
- * as the one the person named, when it is served; the texts start empty, so nothing the person
- * wrote (a name, a phone) reaches the public board without someone rewriting it.
+ * The curation form's state: the lists it chooses from, and what a refusal means. To publish, the
+ * city starts as the one the person named, when it is served, and the texts start empty, so
+ * nothing the person wrote (a name, a phone) reaches the public board without someone rewriting
+ * it. To correct, everything starts as published.
  */
-export const usePublishForm = ({
+export const useCurationForm = ({
   complaint,
   cities,
   onCitiesStale,
-  publish,
-}: PublishFormOptions) => {
+  save,
+  initial,
+  onUnchanged,
+}: CurationFormOptions) => {
   const informed = servedCityOf(cities, complaint.informedLocation)
   const form = useForm<PublishValues>({
     resolver: zodResolver(publishSchema),
-    defaultValues: {
-      title: '',
-      description: '',
-      cityKey: informed ? cityKeyOf(informed) : '',
-      categoryId: '',
-      occurrencePlaceId: '',
-    },
+    defaultValues: initial ?? blankValues(informed),
   })
   const city = cityOfKey(cities, form.watch('cityKey'))
   const categories = useCategories('active')
   const places = useOccurrencePlaces(city ?? NO_CITY, 'active', Boolean(city))
+  useChoiceInList(form, 'categoryId', categories.data)
+  useChoiceInList(form, 'occurrencePlaceId', places.data)
 
   // A list changed after the form loaded it: fetch it again and point at the field.
   const refetchListOf: Record<
@@ -82,6 +126,10 @@ export const usePublishForm = ({
   }
 
   const submit = form.handleSubmit(({ cityKey, ...values }) => {
+    if (initial && isSameCuration({ cityKey, ...values }, initial)) {
+      onUnchanged?.()
+      return
+    }
     const vanished = vanishedChoices(
       { cityKey, ...values },
       {
@@ -97,7 +145,7 @@ export const usePublishForm = ({
     // Found by vanishedChoices above; the check only tells TypeScript.
     const chosen = cityOfKey(cities, cityKey)
     if (!chosen) return
-    publish.mutate(
+    save.mutate(
       { ...values, city: chosen.city, state: chosen.state },
       {
         onError: error => {
@@ -117,14 +165,11 @@ export const usePublishForm = ({
   return {
     form,
     city,
-    informedNotServed: complaint.informedLocation && !informed,
+    informedNotServed: !initial && complaint.informedLocation && !informed,
     categories,
     places,
     submit,
-    isPublishing: publish.isPending,
-    /** Shown above the form: a refusal tied to a field is shown on the field instead. */
-    formError: fieldOfModerationError(publish.error)
-      ? undefined
-      : moderationErrorMessage(publish.error),
+    isSaving: save.isPending,
+    formError: formErrorOf(save.error),
   }
 }
