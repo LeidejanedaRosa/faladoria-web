@@ -320,5 +320,29 @@ describe('ComplaintCorrection', () => {
         await screen.findByRole('textbox', { name: 'Título' })
       ).toHaveValue('Título corrigido')
     })
+
+    it('should keep the published classification when its select is left while loading', async () => {
+      const user = userEvent.setup()
+      let release = () => {}
+      const loaded = new Promise<void>(resolve => {
+        release = resolve
+      })
+      setUp({
+        routes: {
+          '/api/complaint-categories': async () => {
+            await loaded
+            return jsonResponse({ categories: [MEDICINE, WAITING] })
+          },
+        },
+      })
+
+      await user.click(await openButton())
+      await user.click(category())
+      await user.click(screen.getByRole('textbox', { name: 'Título' }))
+      release()
+
+      await within(category()).findByRole('option', { name: MEDICINE.name })
+      await vi.waitFor(() => expect(category()).toHaveValue(MEDICINE.id))
+    })
   })
 })

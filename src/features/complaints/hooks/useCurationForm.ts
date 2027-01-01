@@ -50,7 +50,8 @@ const chooseAgain = (
 /**
  * A select shows no value its options do not have yet, and does not take it back when they come.
  * Once the list arrives, the value goes back in; gone from the list, it goes away, so what the
- * screen shows is what would be sent.
+ * screen shows is what would be sent. Leaving the select while it loads stores its empty value:
+ * an empty field falls back to the one the form started with.
  */
 const useChoiceInList = (
   form: UseFormReturn<PublishValues>,
@@ -59,7 +60,8 @@ const useChoiceInList = (
 ) =>
   useEffect(() => {
     if (!items) return
-    const value = form.getValues(field)
+    const value =
+      form.getValues(field) || (form.formState.defaultValues?.[field] ?? '')
     form.setValue(field, items.some(item => item.id === value) ? value : '')
   }, [form, field, items])
 
