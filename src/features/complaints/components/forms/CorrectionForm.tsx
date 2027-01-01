@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 import { SaveCancelActions } from '@shared/components/ui'
 
@@ -26,11 +26,12 @@ export const CorrectionForm = ({
   onCancel,
   ...options
 }: CorrectionFormProps) => {
-  const curation = useCurationForm({
-    ...options,
-    save: correction,
-    initial: curationValuesOf(options.complaint.curatedData),
-  })
+  // What the fields showed on opening: a reload with another admin's curation must not make an
+  // untouched form look changed, and send the old one back over it.
+  const [initial] = useState(() =>
+    curationValuesOf(options.complaint.curatedData)
+  )
+  const curation = useCurationForm({ ...options, save: correction, initial })
   const { setFocus } = curation.form
 
   // The button that opened the form is gone: the focus starts at the first field.

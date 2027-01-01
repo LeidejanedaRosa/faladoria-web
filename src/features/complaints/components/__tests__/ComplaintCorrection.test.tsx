@@ -11,6 +11,7 @@ import {
 } from '@/test/mockFetch'
 import { createQueryWrapper } from '@/test/queryClient'
 
+import { focusManager } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -113,6 +114,7 @@ const category = () => screen.getByRole('combobox', { name: 'Classificação' })
 const save = () => screen.getByRole('button', { name: 'Salvar correção' })
 
 afterEach(() => {
+  focusManager.setFocused(undefined)
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
@@ -208,6 +210,31 @@ describe('ComplaintCorrection', () => {
           'Nada foi alterado: a classificação continua a mesma.'
         )
       ).toHaveFocus()
+      expect(calledPaths(fetchMock)).not.toContain(CORRECT)
+    })
+
+    it('should not send back, untouched, a curation replaced while the form was open', async () => {
+      const user = userEvent.setup()
+      const path = `/api/complaints/${CASE.id}`
+      let served = CASE
+      const fetchMock = setUp({
+        routes: { [path]: () => jsonResponse(served) },
+      })
+
+      await openForm(user)
+      served = { ...CASE, curatedData: { ...CURATED, title: 'Outro título' } }
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+      await vi.waitFor(() =>
+        expect(calledPaths(fetchMock).filter(p => p === path)).toHaveLength(2)
+      )
+      await user.click(save())
+
+      expect(
+        await screen.findByText(
+          'Nada foi alterado: a classificação continua a mesma.'
+        )
+      ).toBeInTheDocument()
       expect(calledPaths(fetchMock)).not.toContain(CORRECT)
     })
 
