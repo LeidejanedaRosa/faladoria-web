@@ -1,8 +1,14 @@
+import { useEffect } from 'react'
+
 import { useCategories } from '@features/complaint-categories'
 import { useOccurrencePlaces } from '@features/occurrence-places'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { UseMutationResult } from '@tanstack/react-query'
-import { useForm, type UseFormSetError } from 'react-hook-form'
+import {
+  useForm,
+  type UseFormReturn,
+  type UseFormSetError,
+} from 'react-hook-form'
 
 import { MODERATION_CONTENT } from '../data/moderationContent'
 import { publishSchema, type PublishValues } from '../schemas/moderationSchemas'
@@ -12,6 +18,7 @@ import type {
   ServedCity,
 } from '../services/complaintsApi'
 import { cityKeyOf, cityOfKey, servedCityOf } from '../utils/cityKey'
+import { isSameCuration } from '../utils/curationValues'
 import {
   fieldOfModerationError,
   moderationErrorMessage,
@@ -40,6 +47,22 @@ const chooseAgain = (
     )
   )
 
+/**
+ * A select shows no value its options do not have yet, and does not take it back when they come.
+ * Once the list arrives, the value goes back in; gone from the list, it goes away, so what the
+ * screen shows is what would be sent.
+ */
+const useChoiceInList = (
+  form: UseFormReturn<PublishValues>,
+  field: 'categoryId' | 'occurrencePlaceId',
+  items: readonly { id: string }[] | undefined
+) =>
+  useEffect(() => {
+    if (!items) return
+    const value = form.getValues(field)
+    form.setValue(field, items.some(item => item.id === value) ? value : '')
+  }, [form, field, items])
+
 /** Shown above the form: a refusal tied to a field is shown on the field instead. */
 const formErrorOf = (error: unknown) =>
   fieldOfModerationError(error) ? undefined : moderationErrorMessage(error)
@@ -58,27 +81,35 @@ interface CurationFormOptions {
   cities: readonly ServedCity[]
   onCitiesStale: () => void
   save: UseMutationResult<void, Error, CuratedData>
+  /** A correction starts from the curation already published; nothing sent when it is kept. */
+  initial?: PublishValues
+  onUnchanged?: () => void
 }
 
 /**
- * The curation form's state: the lists it chooses from, and what a refusal means. The city starts
- * as the one the person named, when it is served; the texts start empty, so nothing the person
- * wrote (a name, a phone) reaches the public board without someone rewriting it.
+ * The curation form's state: the lists it chooses from, and what a refusal means. To publish, the
+ * city starts as the one the person named, when it is served, and the texts start empty, so
+ * nothing the person wrote (a name, a phone) reaches the public board without someone rewriting
+ * it. To correct, everything starts as published.
  */
 export const useCurationForm = ({
   complaint,
   cities,
   onCitiesStale,
   save,
+  initial,
+  onUnchanged,
 }: CurationFormOptions) => {
   const informed = servedCityOf(cities, complaint.informedLocation)
   const form = useForm<PublishValues>({
     resolver: zodResolver(publishSchema),
-    defaultValues: blankValues(informed),
+    defaultValues: initial ?? blankValues(informed),
   })
   const city = cityOfKey(cities, form.watch('cityKey'))
   const categories = useCategories('active')
   const places = useOccurrencePlaces(city ?? NO_CITY, 'active', Boolean(city))
+  useChoiceInList(form, 'categoryId', categories.data)
+  useChoiceInList(form, 'occurrencePlaceId', places.data)
 
   // A list changed after the form loaded it: fetch it again and point at the field.
   const refetchListOf: Record<
@@ -93,6 +124,10 @@ export const useCurationForm = ({
   }
 
   const submit = form.handleSubmit(({ cityKey, ...values }) => {
+    if (initial && isSameCuration({ cityKey, ...values }, initial)) {
+      onUnchanged?.()
+      return
+    }
     const vanished = vanishedChoices(
       { cityKey, ...values },
       {
@@ -128,7 +163,7 @@ export const useCurationForm = ({
   return {
     form,
     city,
-    informedNotServed: complaint.informedLocation && !informed,
+    informedNotServed: !initial && complaint.informedLocation && !informed,
     categories,
     places,
     submit,
