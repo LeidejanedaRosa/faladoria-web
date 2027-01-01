@@ -1,18 +1,22 @@
 import { useCategories } from '@features/complaint-categories'
 import { useOccurrencePlaces } from '@features/occurrence-places'
 import { zodResolver } from '@hookform/resolvers/zod'
+import type { UseMutationResult } from '@tanstack/react-query'
 import { useForm, type UseFormSetError } from 'react-hook-form'
 
 import { MODERATION_CONTENT } from '../data/moderationContent'
 import { publishSchema, type PublishValues } from '../schemas/moderationSchemas'
-import type { ComplaintDetail, ServedCity } from '../services/complaintsApi'
+import type {
+  ComplaintDetail,
+  CuratedData,
+  ServedCity,
+} from '../services/complaintsApi'
 import { cityKeyOf, cityOfKey, servedCityOf } from '../utils/cityKey'
 import {
   fieldOfModerationError,
   moderationErrorMessage,
 } from '../utils/moderationErrorMessage'
 import { vanishedChoices } from '../utils/vanishedChoices'
-import type { Moderation } from './useModeration'
 
 const NO_CITY: ServedCity = { city: '', state: '' }
 
@@ -36,34 +40,41 @@ const chooseAgain = (
     )
   )
 
-interface PublishFormOptions {
+/** Shown above the form: a refusal tied to a field is shown on the field instead. */
+const formErrorOf = (error: unknown) =>
+  fieldOfModerationError(error) ? undefined : moderationErrorMessage(error)
+
+/** What publishing starts from: only the city the person named, when it is served. */
+const blankValues = (informed: ServedCity | undefined): PublishValues => ({
+  title: '',
+  description: '',
+  cityKey: informed ? cityKeyOf(informed) : '',
+  categoryId: '',
+  occurrencePlaceId: '',
+})
+
+interface CurationFormOptions {
   complaint: ComplaintDetail
   cities: readonly ServedCity[]
   onCitiesStale: () => void
-  publish: Moderation['publish']
+  save: UseMutationResult<void, Error, CuratedData>
 }
 
 /**
- * The publish form's state: the lists it chooses from, and what a refusal means. The city starts
+ * The curation form's state: the lists it chooses from, and what a refusal means. The city starts
  * as the one the person named, when it is served; the texts start empty, so nothing the person
  * wrote (a name, a phone) reaches the public board without someone rewriting it.
  */
-export const usePublishForm = ({
+export const useCurationForm = ({
   complaint,
   cities,
   onCitiesStale,
-  publish,
-}: PublishFormOptions) => {
+  save,
+}: CurationFormOptions) => {
   const informed = servedCityOf(cities, complaint.informedLocation)
   const form = useForm<PublishValues>({
     resolver: zodResolver(publishSchema),
-    defaultValues: {
-      title: '',
-      description: '',
-      cityKey: informed ? cityKeyOf(informed) : '',
-      categoryId: '',
-      occurrencePlaceId: '',
-    },
+    defaultValues: blankValues(informed),
   })
   const city = cityOfKey(cities, form.watch('cityKey'))
   const categories = useCategories('active')
@@ -97,7 +108,7 @@ export const usePublishForm = ({
     // Found by vanishedChoices above; the check only tells TypeScript.
     const chosen = cityOfKey(cities, cityKey)
     if (!chosen) return
-    publish.mutate(
+    save.mutate(
       { ...values, city: chosen.city, state: chosen.state },
       {
         onError: error => {
@@ -121,10 +132,7 @@ export const usePublishForm = ({
     categories,
     places,
     submit,
-    isPublishing: publish.isPending,
-    /** Shown above the form: a refusal tied to a field is shown on the field instead. */
-    formError: fieldOfModerationError(publish.error)
-      ? undefined
-      : moderationErrorMessage(publish.error),
+    isSaving: save.isPending,
+    formError: formErrorOf(save.error),
   }
 }
