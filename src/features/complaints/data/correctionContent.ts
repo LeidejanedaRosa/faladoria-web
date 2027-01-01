@@ -10,5 +10,7 @@ export const CORRECTION_CONTENT = {
   cancel: 'Cancelar',
   saved:
     'Classificação corrigida. O gestor e o quadro público já veem o texto novo.',
+  refreshError:
+    'A correção foi salva, mas não deu para mostrar o texto novo. Recarregue antes de corrigir de novo.',
   unchanged: 'Nada foi alterado: a classificação continua a mesma.',
 } as const

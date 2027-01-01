@@ -278,5 +278,47 @@ describe('ComplaintCorrection', () => {
       ).toBeInTheDocument()
       expect(category()).toHaveFocus()
     })
+
+    it('should not offer a new correction until the corrected case is shown', async () => {
+      const user = userEvent.setup()
+      const path = `/api/complaints/${CASE.id}`
+      const corrected = {
+        ...CASE,
+        curatedData: { ...CURATED, title: 'Título corrigido' },
+      }
+      let served = CASE
+      let refreshFails = false
+      setUp({
+        routes: {
+          [path]: () =>
+            refreshFails ? apiErrorResponse(500) : jsonResponse(served),
+          [CORRECT]: () => {
+            served = corrected
+            refreshFails = true
+            return new Response(null, { status: 204 })
+          },
+        },
+      })
+
+      await openForm(user)
+      const title = screen.getByRole('textbox', { name: 'Título' })
+      await user.clear(title)
+      await user.type(title, 'Título corrigido')
+      await user.click(save())
+
+      expect(
+        await screen.findByText(/A correção foi salva, mas/)
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Corrigir a classificação' })
+      ).not.toBeInTheDocument()
+      refreshFails = false
+      await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+      await vi.waitFor(async () => expect(await openButton()).toHaveFocus())
+      await user.click(await openButton())
+      expect(
+        await screen.findByRole('textbox', { name: 'Título' })
+      ).toHaveValue('Título corrigido')
+    })
   })
 })
