@@ -13,14 +13,10 @@ Nenhuma no momento.
 
 - **Reclamações: próximas fatias**, na ordem. A lista por situação (DECISIONS, 2026-12-18), a gaveta
   com o Resumo e a Conversa (DECISIONS, 2026-12-21), os filtros e os anexos (DECISIONS, 2026-12-29)
-  já existem. O backend de todas está pronto.
-  1. **Gaveta: aba Tratar**, em 5 fatias, cada uma com seu PR. A Moderação (publicar ou recusar),
-     o Responsável (assumir, passar), Mudar a situação (F273) e a Nota interna com liberar o nome
-     já existem (DECISIONS, 2026-12-30). Falta: Corrigir a classificação (só admin). A
-     aba aparece em todo caso em andamento, também para o gestor; num encerrado, volta com
-     "Corrigir a classificação".
-  2. **Gaveta: aba Histórico**, só para a admin (F275).
-  3. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
+  e a aba Tratar, nas 5 fatias (DECISIONS, 2026-12-30 e 2027-01-01), já existem. O backend de
+  todas está pronto.
+  1. **Gaveta: aba Histórico**, só para a admin (F275).
+  2. **Textos do histórico** para as rotas novas (F283): `/api/complaint-categories/*`,
      `/api/occurrence-places/*`, `/api/complaints/update-curated-data`.
   - **Busca por texto nas reclamações** (depois do MVP, F315 no backend). Não existe na API.
     Filtrar só a página carregada mentiria sobre os casos que ainda não vieram. Para o gestor,

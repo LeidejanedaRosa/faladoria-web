@@ -6,6 +6,50 @@ Registro de decisões de tooling, configuração e arquitetura com contexto, alt
 
 ---
 
+## 2027-01-01 — Corrigir a classificação: resumo com botão, e a aba Tratar volta no caso resolvido
+
+**Contexto**: última fatia da aba Tratar. `POST /api/complaints/update-curated-data` (só admin,
+`docs/API.md` do backend, 7.1) corrige a classificação de um caso publicado, em qualquer situação
+de `inReview` a `resolved`. O corpo é **o mesmo do `approve`**, com a classificação inteira; a
+situação não muda, e o quadro público passa a mostrar o texto corrigido. Mandar a mesma
+classificação responde `204` sem registrar nada. Um caso nunca publicado responde
+`409 COMPLAINT_NOT_PUBLISHED`.
+
+**Decisão** (as duas escolhas de produto são da Leidejane):
+
+- **Um resumo com um botão**: a seção "Classificação" mostra título, classificação, local e cidade,
+  e "Corrigir a classificação" abre o formulário ali mesmo. Corrigir é raro: a aba fica curta, e
+  abrir o formulário é uma intenção clara. Ao abrir, o foco vai para o Título; "Cancelar" devolve
+  o foco ao botão.
+- **A aba Tratar volta no caso resolvido, para a equipe**: a admin vê a correção e as notas; a
+  assistente, só as notas. Depois de encerrado ainda acontece coisa, e a API aceita nota em
+  qualquer situação. O gestor continua sem a aba no caso resolvido. A seção do nome para o gestor
+  fica de fora do caso resolvido, embora a API aceite.
+- **O formulário começa preenchido**, ao contrário da publicação, que começa com os textos vazios
+  para que nada do que a pessoa escreveu chegue ao quadro sem ser reescrito. Aqui o texto já foi
+  reescrito uma vez.
+- **Nada mudou, nada é enviado**: o formulário compara com o publicado e diz "Nada foi alterado".
+  A API aceitaria, mas "Classificação corrigida" seria falso.
+- **Um só formulário para publicar e corrigir**: `usePublishForm` virou `useCurationForm`
+  (começa vazio ou preenchido), os campos viraram `CurationFields`, e cada formulário
+  (`PublishForm`, `CorrectionForm`) só tem os seus botões. O "carregando as cidades" virou
+  `ServedCitiesGate`, usado pelos dois.
+- **Um select não guarda um valor que ainda não tem opção** (ver TROUBLESHOOTING, "O select mostra
+  vazio, mas o formulário ainda guarda a opção que sumiu"): quando a lista de classificações ou de locais chega, o valor
+  volta ao campo; se a lista não o tem mais, o campo fica vazio, e a pessoa escolhe de novo. O que
+  a tela mostra é sempre o que seria enviado.
+
+**Alternativas rejeitadas**:
+
+- **Formulário sempre aberto**: um clique a menos, mas a aba fica longa e parece que o caso precisa
+  de correção.
+- **Só a admin, só a correção, no caso resolvido**: mais enxuto, mas a equipe perderia onde anotar
+  algo num caso encerrado.
+- **Um formulário de correção separado do de publicar**: duas cópias das mesmas regras (listas que
+  mudam, escolhas que somem, recusas da API) para manter iguais.
+
+---
+
 ## 2026-12-30 — Nota interna e liberar o nome: na aba Tratar, só para a equipe
 
 **Contexto**: quarta fatia da aba Tratar. Uma rota de nota e duas de identidade (`docs/API.md`
